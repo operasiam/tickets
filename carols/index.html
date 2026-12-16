@@ -140,6 +140,8 @@ body:not(.book) .cta button{display:block;width:100%!important;max-width:none!im
 .mbar{padding-left:20px!important;padding-right:20px!important}
 .mbar button{display:block;width:100%!important;max-width:640px!important;margin:0 auto!important}
 body{background:#070d22!important}
+
+.seat.tm{cursor:default}.seat.tm .ch{fill:#ff9f1c!important;opacity:1!important}.seat.tm text{fill:#3a2200;font-weight:700}
 </style>
 </head>
 <body>
@@ -235,7 +237,8 @@ $('pr').innerHTML=[3,1,2].filter(z=>CF.zones[z]).map(z=>{const Z=CF.zones[z];ret
 function legend(){if(!CF)return;$('lg').innerHTML=Object.keys(CF.zones).map(k=>'<span><i style="background:'+COL[k]+'"></i>'+'ที่นั่ง / Seat ฿'+CF.zones[k].price.toLocaleString()+(CF.zones[k].full>CF.zones[k].price?' <s style="opacity:.6">฿'+CF.zones[k].full.toLocaleString()+'</s>':'')+'</span>').join('')+'<span><i style="background:var(--sel)"></i>'+t('sel')+'</span><span><i style="background:var(--held)"></i>'+t('held')+'</span><span><i style="background:var(--b1);color:#f2d28a;text-shadow:0 0 2px #0c1637,0 0 2px #0c1637;font-style:normal;font-weight:900;font-size:13px;line-height:16px;text-align:center">✕</i>'+t('sold')+'</span>'+'<span><i style="background:#5a6280"></i>เสา / Column</span>'}
 function applyLang(){document.querySelectorAll('[data-i]').forEach(el=>el.textContent=t(el.dataset.i));$('entry').textContent=t('entry');legend();zones();if(CF)bar();if(view)view()}
 
-function paint(s){const g=$('s'+s.id);const A=ADM;g.classList.toggle('x',s.st===2||(s.st===3&&!A));g.classList.toggle('h',s.st===1);g.classList.toggle('s',sel.includes(s.id));g.classList.toggle('r',!!A&&s.st===3&&!A.rem.has(s.id));g.classList.toggle('pr',!!A&&A.add.has(s.id));g.classList.toggle('pu',!!A&&A.rem.has(s.id))}
+const TMO=new Set(['1G23','1H1','1H23','1J3','1J6','1J14','1J20','1J21','1J22','1K1','1K2','1K3','1K15','1K19','1K20']);
+function paint(s){const g=$('s'+s.id);const A=ADM;const tm=s.st===3&&!A&&TMO.has(s.id);g.classList.toggle('tm',tm);g.classList.toggle('x',s.st===2||(s.st===3&&!A));g.classList.toggle('h',s.st===1);g.classList.toggle('s',sel.includes(s.id));g.classList.toggle('r',!!A&&s.st===3&&!A.rem.has(s.id));g.classList.toggle('pr',!!A&&A.add.has(s.id));g.classList.toggle('pu',!!A&&A.rem.has(s.id))}
 const busy=(on,msg)=>{let b=$('busy');if(!on){if(b)b.remove();return}if(!b){b=document.createElement('div');b.id='busy';b.className='busy';document.body.appendChild(b)}b.innerHTML='<div><span class="spin"></span>'+msg+'</div>'};
 function bar(){const b=base(sel),p=bulkP(sel.length),d=Math.round(b*p/100);$('tot').innerHTML=p?'<s style="opacity:.55;font-size:.7em">฿'+b.toLocaleString()+'</s> ฿'+(b-d).toLocaleString():'฿'+b.toLocaleString();const bm=bulkMsg(sel.length);$('sl').innerHTML=(sel.length?esc(sel.map(i=>lab(seats[i])).join(', ')):esc(t('none',{n:CF.max})))+(bm?'<span style="display:block;margin-top:4px;color:var(--gold);font-size:14px;line-height:1.45;font-weight:700">'+bm+'</span>':'');$('go').disabled=!sel.length}
 function tog(id){const s=seats[id];if(ADM){if(s.st===0){ADM.add.has(id)?ADM.add.delete(id):ADM.add.add(id)}else if(s.st===3){ADM.rem.has(id)?ADM.rem.delete(id):ADM.rem.add(id)}else return;paint(s);admPanel();return}if(s.st)return;if(sel.includes(id))sel=sel.filter(x=>x!==id);else{if(sel.length>=CF.max)return;sel.push(id)}paint(s);bar()}
