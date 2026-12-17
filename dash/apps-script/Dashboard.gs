@@ -1,0 +1,335 @@
+/**
+ * Opera Siam · Executive Dashboard backend (standalone Apps Script project)
+ *
+ * - Separate from the booking projects: it never touches Beam, payments,
+ *   holds made by customers, invoices or ticket e-mails.
+ * - Sign-in: Google ID token from the dashboard page, checked with Google,
+ *   then a 30-day remembered session so people don't sign in every day.
+ *   Only e-mails listed in Script Properties ADMINS / VIEWERS get in.
+ * - Viewers: read only. Admins: can also hold / release seats and record
+ *   VIP & complimentary seats. Every admin action is written to AdminLog.
+ *
+ * Script Properties (Project Settings → Script Properties):
+ *   CLIENT_ID  OAuth Web client ID (….apps.googleusercontent.com)
+ *   ADMINS     comma separated e-mails that may edit seats
+ *   VIEWERS    comma separated e-mails that may only look
+ *
+ * Deploy → New deployment → Web app · Execute as: Me · Who has access: Anyone
+ */
+
+var EVENTS = {
+  nyc2027: {
+    sheet: '1bgh55nRLi2LNhrOCbN6Q2X77kzOprfFTjtpq6Mk9eyY',
+    earlyEnd: '2026-12-31T23:59:59.999+07:00',
+    vipPrefix: 'NY27-VIP-'
+  }
+};
+
+var ST = { AV: 'ว่าง', HELD: 'ล็อก', SOLD: 'ขายแล้ว', RES: 'กันไว้' };
+var VIP_TAB = 'VIP & บัตรเชิญ';
+var VIP_HEAD = ['VIP ID', 'วันที่ / Date', 'กลุ่ม / Group', 'ชื่อแขก / Guest', 'ที่นั่ง / Seats', 'จำนวน / Qty',
+  'ราคาต่อที่ / Price', 'ยอดรวม / Total', 'สถานะ / Status', 'หมายเหตุ / Note', 'ทำโดย / By', 'แก้ล่าสุด / Updated'];
+var VIP_STATUS = ['บัตรเชิญ (ฟรี)', 'จ่ายหน้างาน', 'จ่ายแล้ว', 'ยกเลิก'];
+var LOG_TAB = 'AdminLog';
+var LOG_HEAD = ['เวลา / Time', 'อีเมล / Email', 'การกระทำ / Action', 'ที่นั่ง / Seats', 'รายละเอียด / Details'];
+
+function doGet() {
+  return out_({ ok: true, result: 'Opera Siam dashboard API' });
+}
+
+// The page sends POST with a text/plain JSON body: {token, api, a:[...]}
+function doPost(e) {
+  try {
+    var req = JSON.parse(e.postData.contents);
+    var user = auth_(req.token);
+    var a = req.a || [];
+    var r;
+    switch (req.api) {
+      case 'me': r = { email: user.email, role: user.role }; break;
+      case 'login': r = { session: newSession_(user.email), email: user.email, role: user.role }; break;
+      case 'logout': dropSession_(req.token); r = true; break;
+      case 'data': r = data_(ev_(a[0]), user); break;
+      case 'hold': r = admin_(user, ev_(a[0]), 'hold', a[1]); break;
+      case 'vip': r = admin_(user, ev_(a[0]), 'vip', a[1]); break;
+      case 'release': r = admin_(user, ev_(a[0]), 'release', a[1]); break;
+      case 'vipUpdate': r = admin_(user, ev_(a[0]), 'vipUpdate', a[1]); break;
+      default: throw new Error('unknown api');
+    }
+    return out_({ ok: true, result: r });
+  } catch (err) {
+    return out_({ ok: false, error: String(err && err.message || err) });
+  }
+}
+
+function out_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function ev_(key) {
+  var ev = EVENTS[key];
+  if (!ev) throw new Error('unknown event');
+  ev.key = key;
+  return ev;
+}
+
+// ---------- sign-in ----------
+function list_(name) {
+  return String(PropertiesService.getScriptProperties().getProperty(name) || '')
+    .split(/[\s,;]+/).map(function (s) { return s.trim().toLowerCase(); }).filter(String);
+}
+
+// Remembered sign-in: after one Google sign-in the page gets a random session
+// key valid for SESSION_DAYS. Only a hash of it is stored. The role is checked
+// against ADMINS / VIEWERS on every call, so removing an e-mail locks it out at once.
+var SESSION_DAYS = 30;
+
+function hash_(s) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s)).slice(0, 40);
+}
+
+function newSession_(email) {
+  var key = 's_' + Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  var props = PropertiesService.getScriptProperties();
+  var all = props.getProperties(), now = Date.now();
+  Object.keys(all).forEach(function (k) {
+    if (k.indexOf('sess_') === 0) {
+      try { if (JSON.parse(all[k]).exp < now) props.deleteProperty(k); } catch (e) { props.deleteProperty(k); }
+    }
+  });
+  props.setProperty('sess_' + hash_(key), JSON.stringify({ email: email, exp: now + SESSION_DAYS * 864e5 }));
+  return key;
+}
+
+function dropSession_(key) {
+  if (key && String(key).indexOf('s_') === 0) PropertiesService.getScriptProperties().deleteProperty('sess_' + hash_(key));
+}
+
+function role_(email) {
+  var role = list_('ADMINS').indexOf(email) >= 0 ? 'admin' : list_('VIEWERS').indexOf(email) >= 0 ? 'viewer' : '';
+  if (!role) throw new Error('notallowed:' + email);
+  return { email: email, role: role };
+}
+
+function auth_(token) {
+  if (!token || typeof token !== 'string' || token.length > 4096) throw new Error('signin');
+  if (token.indexOf('s_') === 0) {
+    var raw = PropertiesService.getScriptProperties().getProperty('sess_' + hash_(token));
+    if (!raw) throw new Error('signin');
+    var ses = JSON.parse(raw);
+    if (!(ses.exp > Date.now())) { dropSession_(token); throw new Error('signin'); }
+    return role_(ses.email);
+  }
+  var cache = CacheService.getScriptCache();
+  var key = 'tk_' + Utilities.base64EncodeWebSafe(
+    Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token));
+  var email = cache.get(key);
+  if (!email) {
+    var res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(token),
+      { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) throw new Error('signin');
+    var t = JSON.parse(res.getContentText());
+    var cid = PropertiesService.getScriptProperties().getProperty('CLIENT_ID');
+    if (!cid || t.aud !== cid) throw new Error('signin');
+    if (String(t.email_verified) !== 'true') throw new Error('signin');
+    var left = Number(t.exp) - Date.now() / 1000;
+    if (!(left > 30)) throw new Error('signin');
+    email = String(t.email).toLowerCase();
+    cache.put(key, email, Math.min(Math.floor(left) - 30, 21600));
+  }
+  return role_(email);
+}
+
+// ---------- reading ----------
+function rows_(ss, name) {
+  var sh = ss.getSheetByName(name);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).getValues();
+}
+
+function iso_(v) {
+  return v instanceof Date ? v.toISOString() : (v ? String(v) : '');
+}
+
+function seatList_(v) {
+  return String(v || '').split(/[\s,\/·]+/).map(function (s) { return s.trim(); })
+    .filter(function (s) { return /^\d[A-Z]\d+$/.test(s); });
+}
+
+function mask_(name) {
+  name = String(name || '').trim();
+  if (!name) return '';
+  return name.split(/\s+/).map(function (w, i) { return i === 0 ? w : w.charAt(0) + '***'; }).join(' ');
+}
+
+function data_(ev, user) {
+  var ss = SpreadsheetApp.openById(ev.sheet);
+  var admin = user.role === 'admin';
+  // Seats: [id, room, row, num, status, booking]
+  var seats = rows_(ss, 'Seats').filter(function (r) { return r[0]; }).map(function (r) {
+    var s = String(r[4]);
+    return [String(r[0]), s === ST.SOLD ? 2 : s === ST.HELD ? 1 : s === ST.RES ? 3 : 0, String(r[5] || '')];
+  });
+  // Orders: only what the dashboard needs. Never e-mail or phone.
+  var orders = rows_(ss, 'Orders').filter(function (r) { return r[0]; }).map(function (r) {
+    return {
+      id: String(r[0]), t: iso_(r[1]), name: admin ? String(r[2]) : mask_(r[2]),
+      seats: seatList_(r[6]), full: Number(r[7]) || 0, paid: Number(r[8]) || 0,
+      st: String(r[9]), ok: r[12] === true || String(r[9]).indexOf('ยืนยัน') >= 0,
+      at: iso_(r[14]), code: String(r[16] || ''), disc: Number(r[17]) || 0,
+      pay: String(r[18] || ''), src: String(r[21] || '')
+    };
+  });
+  var vip = vipRows_(ss).map(function (v) { return v.o; });
+  var log = [];
+  if (admin) {
+    log = rows_(ss, LOG_TAB).slice(-40).reverse().map(function (r) {
+      return [iso_(r[0]), String(r[1]), String(r[2]), String(r[3]), String(r[4])];
+    });
+  }
+  return { now: new Date().toISOString(), earlyEnd: ev.earlyEnd, role: user.role, seats: seats,
+    orders: orders, vip: vip, log: log };
+}
+
+function vipSheet_(ss) {
+  var sh = ss.getSheetByName(VIP_TAB);
+  if (!sh) {
+    sh = ss.insertSheet(VIP_TAB);
+    sh.getRange(1, 1, 1, VIP_HEAD.length).setValues([VIP_HEAD]).setFontWeight('bold').setBackground('#f3e9ff');
+    sh.setFrozenRows(1);
+    sh.setColumnWidth(4, 220); sh.setColumnWidth(5, 220); sh.setColumnWidth(10, 260);
+    sh.getRange(2, 9, 999, 1).setDataValidation(
+      SpreadsheetApp.newDataValidation().requireValueInList(VIP_STATUS, true).setAllowInvalid(true).build());
+  }
+  return sh;
+}
+
+function vipRows_(ss) {
+  var sh = ss.getSheetByName(VIP_TAB);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, VIP_HEAD.length).getValues().map(function (r, i) {
+    return { row: i + 2, o: {
+      id: String(r[0]), t: iso_(r[1]), group: String(r[2]), guest: String(r[3]), seats: seatList_(r[4]),
+      qty: Number(r[5]) || 0, price: Number(r[6]) || 0, total: Number(r[7]) || 0,
+      st: String(r[8]), note: String(r[9]), by: String(r[10]), upd: iso_(r[11]) } };
+  }).filter(function (v) { return v.o.id || v.o.guest; });
+}
+
+function logSheet_(ss) {
+  var sh = ss.getSheetByName(LOG_TAB);
+  if (!sh) {
+    sh = ss.insertSheet(LOG_TAB);
+    sh.getRange(1, 1, 1, LOG_HEAD.length).setValues([LOG_HEAD]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+// ---------- admin actions ----------
+function clean_(s, n) {
+  return String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').replace(/^[=+\-@]+/, '').trim().slice(0, n || 200);
+}
+
+function admin_(user, ev, op, p) {
+  if (user.role !== 'admin') throw new Error('readonly');
+  p = p || {};
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var ss = SpreadsheetApp.openById(ev.sheet);
+    var seatSh = ss.getSheetByName('Seats');
+    var vals = seatSh.getRange(2, 1, seatSh.getLastRow() - 1, 6).getValues();
+    var idx = {};
+    vals.forEach(function (r, i) { if (r[0]) idx[String(r[0])] = i; });
+    var now = new Date();
+    var vipSh = vipSheet_(ss);
+    var logSh = logSheet_(ss);
+    var result = {};
+
+    if (op === 'vipUpdate') {
+      var vr = vipRows_(ss).filter(function (v) { return v.o.id === String(p.id); })[0];
+      if (!vr) throw new Error('notfound');
+      var st = VIP_STATUS.indexOf(p.st) >= 0 ? p.st : vr.o.st;
+      if (st === 'ยกเลิก') throw new Error('use release');
+      var price = p.price != null ? Math.max(0, Number(p.price) || 0) : vr.o.price;
+      if (st === 'บัตรเชิญ (ฟรี)') price = 0;
+      var guest = p.guest != null ? clean_(p.guest, 120) : vr.o.guest;
+      var group = p.group != null ? clean_(p.group, 80) : vr.o.group;
+      var note = p.note != null ? clean_(p.note, 500) : vr.o.note;
+      vipSh.getRange(vr.row, 3, 1, 10).setValues([[group, guest, vr.o.seats.join(', '), vr.o.seats.length,
+        price, price * vr.o.seats.length, st, note, vr.o.by, now]]);
+      logSh.appendRow([now, user.email, 'แก้ VIP / Edit VIP', vr.o.seats.join(', '),
+        vr.o.id + ' · ' + guest + ' · ' + st + (price ? ' · ฿' + price : '')]);
+      return { id: vr.o.id };
+    }
+
+    var seats = (p.seats || []).map(String).filter(function (s) { return idx[s] != null; });
+    if (!seats.length || seats.length > 60) throw new Error('noseats');
+
+    if (op === 'hold' || op === 'vip') {
+      var busy = seats.filter(function (s) { return String(vals[idx[s]][4]) !== ST.AV; });
+      if (busy.length) throw new Error('busy:' + busy.join(','));
+      var tag;
+      if (op === 'vip') {
+        var guestName = clean_(p.guest, 120);
+        if (!guestName) throw new Error('noguest');
+        var stv = VIP_STATUS.indexOf(p.st) >= 0 && p.st !== 'ยกเลิก' ? p.st : VIP_STATUS[0];
+        var pr = stv === VIP_STATUS[0] ? 0 : Math.max(0, Number(p.price) || 0);
+        var n = 1;
+        vipRows_(ss).forEach(function (v) {
+          var m = v.o.id.match(/(\d+)$/);
+          if (m) n = Math.max(n, Number(m[1]) + 1);
+        });
+        tag = ev.vipPrefix + ('000' + n).slice(-3);
+        vipSh.appendRow([tag, now, clean_(p.group, 80), guestName, seats.join(', '), seats.length, pr,
+          pr * seats.length, stv, clean_(p.note, 500), user.email, now]);
+        logSh.appendRow([now, user.email, 'VIP / บัตรเชิญ', seats.join(', '),
+          tag + ' · ' + guestName + ' · ' + stv + (pr ? ' · ฿' + pr : '')]);
+      } else {
+        tag = 'HOLD · ' + user.email.split('@')[0] + (p.note ? ' · ' + clean_(p.note, 80) : '');
+        logSh.appendRow([now, user.email, 'กันที่ / Hold', seats.join(', '), clean_(p.note, 200)]);
+      }
+      seats.forEach(function (s) {
+        seatSh.getRange(idx[s] + 2, 5, 1, 2).setValues([[ST.RES, tag]]);
+      });
+      SpreadsheetApp.flush();
+      result = { tag: tag, seats: seats };
+    } else if (op === 'release') {
+      var bad = seats.filter(function (s) { return String(vals[idx[s]][4]) !== ST.RES; });
+      if (bad.length) throw new Error('notheld:' + bad.join(','));
+      seats.forEach(function (s) {
+        seatSh.getRange(idx[s] + 2, 5, 1, 2).setValues([[ST.AV, '']]);
+      });
+      // take the seats off any VIP row that had them
+      vipRows_(ss).forEach(function (v) {
+        if (v.o.st === 'ยกเลิก') return;
+        var keep = v.o.seats.filter(function (s) { return seats.indexOf(s) < 0; });
+        if (keep.length === v.o.seats.length) return;
+        var gone = v.o.seats.filter(function (s) { return seats.indexOf(s) >= 0; });
+        var note = (v.o.note ? v.o.note + ' · ' : '') + 'ปล่อย ' + gone.join(', ');
+        if (keep.length) {
+          vipSh.getRange(v.row, 5, 1, 4).setValues([[keep.join(', '), keep.length, v.o.price, v.o.price * keep.length]]);
+          vipSh.getRange(v.row, 10, 1, 3).setValues([[note, v.o.by, now]]);
+        } else {
+          vipSh.getRange(v.row, 9, 1, 4).setValues([['ยกเลิก', note, v.o.by, now]]);
+        }
+      });
+      logSh.appendRow([now, user.email, 'ปล่อยที่ / Release', seats.join(', '), clean_(p.note, 200)]);
+      SpreadsheetApp.flush();
+      result = { seats: seats };
+    } else {
+      throw new Error('unknown op');
+    }
+    return result;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Run once from the editor to create the two tabs and test sheet access. */
+function setupTabs() {
+  Object.keys(EVENTS).forEach(function (k) {
+    var ss = SpreadsheetApp.openById(EVENTS[k].sheet);
+    vipSheet_(ss);
+    logSheet_(ss);
+  });
+}
