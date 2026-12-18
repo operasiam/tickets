@@ -22,6 +22,11 @@ var EVENTS = {
     sheet: '1bgh55nRLi2LNhrOCbN6Q2X77kzOprfFTjtpq6Mk9eyY',
     earlyEnd: '2026-12-31T23:59:59.999+07:00',
     vipPrefix: 'NY27-VIP-'
+  },
+  carols2026: {
+    sheet: '1iSammf3GDjtK6bNcAMGPRBl2z-VnBO7OktPy_oN3l9c',
+    earlyEnd: null,
+    vipPrefix: 'CK26-VIP-'
   }
 };
 
