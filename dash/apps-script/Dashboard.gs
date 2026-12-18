@@ -20,7 +20,7 @@
 var EVENTS = {
   nyc2027: {
     sheet: '1bgh55nRLi2LNhrOCbN6Q2X77kzOprfFTjtpq6Mk9eyY',
-    earlyEnd: '2026-12-31T23:59:59.999+07:00',
+    earlyEnd: '2026-12-25T23:59:59.999+07:00',
     vipPrefix: 'NY27-VIP-'
   },
   carols2026: {
@@ -54,6 +54,7 @@ function doPost(e) {
       case 'login': r = { session: newSession_(user.email), email: user.email, role: user.role }; break;
       case 'logout': dropSession_(req.token); r = true; break;
       case 'data': r = data_(ev_(a[0]), user); break;
+      case 'seats': r = seats_(ev_(a[0])); break;
       case 'hold': r = admin_(user, ev_(a[0]), 'hold', a[1]); break;
       case 'vip': r = admin_(user, ev_(a[0]), 'vip', a[1]); break;
       case 'release': r = admin_(user, ev_(a[0]), 'release', a[1]); break;
@@ -169,29 +170,35 @@ function mask_(name) {
 function data_(ev, user) {
   var ss = SpreadsheetApp.openById(ev.sheet);
   var admin = user.role === 'admin';
-  // Seats: [id, room, row, num, status, booking]
-  var seats = rows_(ss, 'Seats').filter(function (r) { return r[0]; }).map(function (r) {
-    var s = String(r[4]);
-    return [String(r[0]), s === ST.SOLD ? 2 : s === ST.HELD ? 1 : s === ST.RES ? 3 : 0, String(r[5] || '')];
-  });
-  // Orders: only what the dashboard needs. Never e-mail or phone.
+  var seats = seatRows_(ss);
+  // Orders: only what the dashboard needs. E-mail and phone go to admins only (Orders page).
   var orders = rows_(ss, 'Orders').filter(function (r) { return r[0]; }).map(function (r) {
-    return {
+    var o = {
       id: String(r[0]), t: iso_(r[1]), name: admin ? String(r[2]) : mask_(r[2]),
       seats: seatList_(r[6]), full: Number(r[7]) || 0, paid: Number(r[8]) || 0,
       st: String(r[9]), ok: r[12] === true || String(r[9]).indexOf('ยืนยัน') >= 0,
       at: iso_(r[14]), code: String(r[16] || ''), disc: Number(r[17]) || 0,
-      pay: String(r[18] || ''), src: String(r[21] || '')
+      pay: String(r[18] || ''), src: String(r[21] || ''),
+      // filled by the booking script from Beam at confirm time: W method (CARD · VISA / QR_PROMPT_PAY), X fee incl. VAT, Y net
+      pm: String(r[22] || ''), fee: r[23] === '' || r[23] == null ? null : Number(r[23]), net: r[24] === '' || r[24] == null ? null : Number(r[24])
     };
+    if (admin) { o.email = String(r[3] || ''); o.tel = String(r[4] || ''); o.inv = String(r[13] || ''); }
+    return o;
   });
   var vip = vipRows_(ss).map(function (v) { return v.o; });
   // Tickets: [token, order, seat, name, checked-in time, status]. Counts only; tokens never leave here.
-  var tix = { valid: 0, inn: 0, last: '' };
+  // scans: [time, seat, name, order] for the Check-in page (names masked for viewers)
+  var tix = { valid: 0, inn: 0, last: '', scans: [] };
   rows_(ss, 'Tickets').forEach(function (r) {
     if (!r[0] || String(r[5]) !== 'ใช้ได้') return;
     tix.valid++;
-    if (r[4]) { tix.inn++; var a = iso_(r[4]); if (a > tix.last) tix.last = a; }
+    if (r[4]) {
+      tix.inn++; var a = iso_(r[4]); if (a > tix.last) tix.last = a;
+      tix.scans.push([a, String(r[2]), admin ? String(r[3]) : mask_(r[3]), String(r[1])]);
+    }
   });
+  tix.scans.sort(function (x, y) { return x[0] < y[0] ? 1 : -1; });
+  tix.scans = tix.scans.slice(0, 2000);
   var log = [];
   if (admin) {
     log = rows_(ss, LOG_TAB).slice(-40).reverse().map(function (r) {
@@ -200,6 +207,19 @@ function data_(ev, user) {
   }
   return { now: new Date().toISOString(), earlyEnd: ev.earlyEnd, role: user.role, seats: seats,
     orders: orders, vip: vip, log: log, tix: tix };
+}
+
+// Seats: [id, status 0 free / 1 checking out / 2 sold / 3 held, tag]
+function seatRows_(ss) {
+  return rows_(ss, 'Seats').filter(function (r) { return r[0]; }).map(function (r) {
+    var s = String(r[4]);
+    return [String(r[0]), s === ST.SOLD ? 2 : s === ST.HELD ? 1 : s === ST.RES ? 3 : 0, String(r[5] || '')];
+  });
+}
+
+// Light call for the Seat Map page: seat states only, polled every few seconds while someone is selecting.
+function seats_(ev) {
+  return { now: new Date().toISOString(), seats: seatRows_(SpreadsheetApp.openById(ev.sheet)) };
 }
 
 function vipSheet_(ss) {
@@ -278,8 +298,16 @@ function admin_(user, ev, op, p) {
     if (!seats.length || seats.length > 60) throw new Error('noseats');
 
     if (op === 'hold' || op === 'vip') {
-      var busy = seats.filter(function (s) { return String(vals[idx[s]][4]) !== ST.AV; });
-      if (busy.length) throw new Error('busy:' + busy.join(','));
+      // The booking site runs in another project with its own lock, so a customer can take a seat
+      // between our read above and our write. Re-read each seat right before writing it, keep the
+      // ones that are still free and report the others instead of failing the whole batch.
+      var failed = [];
+      seats = seats.filter(function (s) {
+        var now1 = String(seatSh.getRange(idx[s] + 2, 5).getValue());
+        if (now1 !== ST.AV) { failed.push(s); return false; }
+        return true;
+      });
+      if (!seats.length) throw new Error('busy:' + failed.join(','));
       var tag;
       if (op === 'vip') {
         var guestName = clean_(p.guest, 120);
@@ -300,11 +328,16 @@ function admin_(user, ev, op, p) {
         tag = 'HOLD · ' + user.email.split('@')[0] + (p.note ? ' · ' + clean_(p.note, 80) : '');
         logSh.appendRow([now, user.email, 'กันที่ / Hold', seats.join(', '), clean_(p.note, 200)]);
       }
+      var done = [];
       seats.forEach(function (s) {
-        seatSh.getRange(idx[s] + 2, 5, 1, 2).setValues([[ST.RES, tag]]);
+        var cell = seatSh.getRange(idx[s] + 2, 5, 1, 2);
+        if (String(cell.getValues()[0][0]) !== ST.AV) { failed.push(s); return; }
+        cell.setValues([[ST.RES, tag]]);
+        done.push(s);
       });
       SpreadsheetApp.flush();
-      result = { tag: tag, seats: seats };
+      if (failed.length) logSh.appendRow([now, user.email, 'ไม่ได้ / Not saved (taken)', failed.join(', '), tag]);
+      result = { tag: tag, seats: done, failed: failed };
     } else if (op === 'release') {
       var bad = seats.filter(function (s) { return String(vals[idx[s]][4]) !== ST.RES; });
       if (bad.length) throw new Error('notheld:' + bad.join(','));
