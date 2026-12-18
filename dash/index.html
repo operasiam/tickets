@@ -32,6 +32,7 @@ button{cursor:pointer}button:hover{border-color:#3a4a72}button:disabled{opacity:
 .lang button{border:0;background:none;padding:5px 10px;border-radius:8px;font-size:13px;color:var(--ink2)}
 .lang button.on{background:#2a3963;color:var(--ink)}
 .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:14px}
+.door{margin-bottom:14px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;border-color:#0fa95866}.door .dv{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}.door .dbar{flex:1;min-width:160px;height:10px;background:var(--line);border-radius:6px;overflow:hidden}.door .dbar i{display:block;height:100%;background:#0fa958}
 .kpi{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:0}
 .kpi .l{font-size:12.5px;color:var(--ink2)}
 .kpi .v{font-size:28px;font-weight:700;letter-spacing:-.02em;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -138,6 +139,7 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 <button id="out" data-i="logout"></button>
 </div>
 </header>
+<section class="card door" id="door" hidden></section>
 <section class="kpis" id="kpis"></section>
 <div class="maprow">
 <div class="card" id="mapcard"><div class="ch-head"><div><h2 data-i="map"></h2><div class="hint" id="maphint"></div></div>
@@ -195,7 +197,7 @@ const ROOM_CK="<defs><linearGradient id=\"gO\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1
 // ---- i18n ----
 const I={th:{ltitle:'แดชบอร์ดผู้บริหาร',lsub:'เข้าสู่ระบบด้วยบัญชี Google ที่ได้รับอนุญาต · ระบบจำไว้ 30 วัน ไม่ต้องล็อกอินทุกวัน',logout:'ออกจากระบบ',map:'ผังที่นั่งสด',maphint:'ชี้ที่นั่งเพื่อดูรายละเอียด',maphintA:'แตะที่นั่งว่างหรือที่กันไว้เพื่อเลือก · หรือพิมพ์เลขที่นั่งในช่องค้นหาแล้วกด Enter',daily:'ยอดขายรายวัน',rev:'รายได้',seatsw:'ที่นั่ง',byzone:'ตามโซน',zonehint:'แถบ = ขายแล้ว / บัตรเชิญ+VIP / ว่าง เทียบความจุโซน',ebtitle:'Early Bird กับราคาปกติ',viptitle:'VIP & บัตรเชิญ',viphint:'ตรงกับแท็บ “VIP & บัตรเชิญ” ในชีต · แก้ในชีตได้ แดชบอร์ดจะดึงมาเอง',srctitle:'ช่องทางที่มาของยอดขาย',srchint:'จากป้าย ?src= ในลิงก์ · ยอดออนไลน์',recent:'ออร์เดอร์ล่าสุด',logtitle:'ประวัติการแก้ไข',loghint:'บันทึกในแท็บ AdminLog',foot:'ข้อมูลสดจาก Google Sheets · หน้านี้ไม่แตะการชำระเงิน',
 roleA:'แอดมิน',roleV:'ดูอย่างเดียว',upd:'อัปเดต {t} · ทุก 60 วิ',updfail:'โหลดไม่สำเร็จ ลองใหม่อัตโนมัติ',
-kRev:'รายได้รวม (รวม VAT)',kUnpaid:'ยังไม่จ่าย {c}',kSold:'ขายแล้ว',kSoldD:'{p}% ของที่นั่ง · {o} ออร์เดอร์',kComp:'บัตรเชิญ + VIP',kCompD:'ฟรี {f} · VIP จ่ายเงิน {v}',kToday:'ยอดวันนี้',kTodayD:'เมื่อวาน {y} · สะสม {c}',kLeft:'ที่นั่งว่าง',kLeftD:'กันไว้ {r} · กำลังจ่าย {h}',days:'อีก {n} วันถึงวันแสดง',today:'วันนี้',showday:'วันแสดง',
+door:'เช็คอินที่ประตู',doorD:'เข้างานแล้ว {i} จาก {v} ใบ ({p}%) · ยังไม่มา {r}',doorL:'สแกนล่าสุด {t}',kRev:'รายได้รวม (รวม VAT)',kUnpaid:'ยังไม่จ่าย {c}',kSold:'ขายแล้ว',kSoldD:'{p}% ของที่นั่ง · {o} ออร์เดอร์',kComp:'บัตรเชิญ + VIP',kCompD:'ฟรี {f} · VIP จ่ายเงิน {v}',kToday:'ยอดวันนี้',kTodayD:'เมื่อวาน {y} · สะสม {c}',kLeft:'ที่นั่งว่าง',kLeftD:'กันไว้ {r} · กำลังจ่าย {h}',days:'อีก {n} วันถึงวันแสดง',today:'วันนี้',showday:'วันแสดง',
 lgSold:'{z} ขายแล้ว',lgAv:'ว่าง (ขอบสีโซน)',lgComp:'บัตรเชิญ (ฟรี)',lgVip:'VIP จ่ายเงิน',lgRes:'กันไว้',lgHeld:'กำลังจ่ายเงิน',
 stAv:'ว่าง',stSold:'ขายแล้ว',stComp:'บัตรเชิญ',stRes:'กันไว้',stHeld:'กำลังจ่ายเงิน (ล็อก 15 นาที)',
 dhint:'{n} วันล่าสุด · รวม {s} · แท่งสีทอง = วันนี้',dhintS:'นับตั้งแต่เปิดขาย {d} · รวม {s} · แท่งสีทอง = วันนี้',orders:'ออร์เดอร์',seatsU:'ที่นั่ง',
@@ -209,7 +211,7 @@ eBusy:'ที่นั่งนี้ไม่ว่างแล้ว: {s}',eNo
 cfmRel:'ปล่อย {n} ที่ คืนให้ขายออนไลน์?',fit:'พอดีจอ',zhint:'ซูมด้วยปุ่ม + − หรือกด Ctrl/⌘ แล้วหมุนล้อเมาส์ · ลากเพื่อเลื่อนผัง · ค้นหาที่นั่ง เช่น A6 หรือ II C23',sq:'ค้นหาที่นั่ง เช่น A6',nf:'ไม่พบที่นั่ง {q}',found:'พบ {n} ที่: {l}'},
 en:{ltitle:'Executive Dashboard',lsub:'Sign in with an authorised Google account · you stay signed in for 30 days',logout:'Sign out',map:'Live seat map',maphint:'Hover a seat for details',maphintA:'Tap free or held seats to select them · or type a seat in the search box and press Enter',daily:'Daily sales',rev:'Revenue',seatsw:'Seats',byzone:'By zone',zonehint:'Bar = sold / comps+VIP / free, against zone capacity',ebtitle:'Early Bird vs regular price',viptitle:'VIP & complimentary',viphint:'Same as the “VIP & บัตรเชิญ” tab in the sheet · edits there show up here',srctitle:'Sales by source',srchint:'From the ?src= tag in links · online sales',recent:'Latest orders',logtitle:'Change log',loghint:'Saved in the AdminLog tab',foot:'Live data from Google Sheets · this page never touches payments',
 roleA:'Admin',roleV:'View only',upd:'Updated {t} · every 60 s',updfail:'Could not load, retrying',
-kRev:'Total revenue (incl. VAT)',kUnpaid:'Not paid yet {c}',kSold:'Sold',kSoldD:'{p}% of seats · {o} orders',kComp:'Comps + VIP',kCompD:'Free {f} · paying VIP {v}',kToday:'Today',kTodayD:'Yesterday {y} · Total so far {c}',kLeft:'Seats left',kLeftD:'Held {r} · paying now {h}',days:'{n} days to show',today:'today',showday:'show day',
+door:'Door check-in',doorD:'{i} of {v} tickets in ({p}%) · {r} still to arrive',doorL:'Last scan {t}',kRev:'Total revenue (incl. VAT)',kUnpaid:'Not paid yet {c}',kSold:'Sold',kSoldD:'{p}% of seats · {o} orders',kComp:'Comps + VIP',kCompD:'Free {f} · paying VIP {v}',kToday:'Today',kTodayD:'Yesterday {y} · Total so far {c}',kLeft:'Seats left',kLeftD:'Held {r} · paying now {h}',days:'{n} days to show',today:'today',showday:'show day',
 lgSold:'{z} sold',lgAv:'Free (zone outline)',lgComp:'Complimentary',lgVip:'Paying VIP',lgRes:'Held',lgHeld:'Checking out',
 stAv:'Free',stSold:'Sold',stComp:'Complimentary',stRes:'Held',stHeld:'Checking out (15-min lock)',
 dhint:'Last {n} days · total {s} · gold bar = today',dhintS:'Since sales opened {d} · total {s} · gold bar = today',orders:'orders',seatsU:'seats',
@@ -297,6 +299,9 @@ function render(){derive();const Z=EV.zones,today=dkey(D.now),yest=dkey(new Date
   $('evsub').textContent=(L==='en'?EV.subEn:EV.subTh)+' · '+(dl>0?t('days',{n:dl}):t('showday'));
   $('role').textContent=(admin?t('roleA'):t('roleV'))+' · '+ME.email;$('role').className='pill'+(admin?' adm':'');
   $('upd').textContent=t('upd',{t:tfmt(D.now)});
+  // door check-in (show day, or once anyone has been scanned)
+  const TX=D.tix,dc=$('door');dc.hidden=!(TX&&TX.valid&&(dl<=0||TX.inn>0));
+  if(!dc.hidden){const pc=Math.round(TX.inn/TX.valid*100);dc.innerHTML='<div><div class="l" style="font-size:12.5px;color:var(--ink2)">'+t('door')+'</div><div class="dv">'+TX.inn+'<small style="font-size:15px;color:var(--ink2)"> / '+TX.valid+'</small></div></div><div class="dbar"><i style="width:'+pc+'%"></i></div><div style="font-size:13px;color:var(--ink2)">'+t('doorD',{i:TX.inn,v:TX.valid,p:pc,r:TX.valid-TX.inn})+(TX.last?'<br>'+t('doorL',{t:tfmt(TX.last)}):'')+'</div>'}
   // KPIs
   const sold=M.cnt('k2'),comp=M.cnt('kc'),vipv=M.cnt('kv'),total=M.online+M.vipPaid;
   const potential=seats.reduce((a,s)=>a+Z[s.p].full,0);

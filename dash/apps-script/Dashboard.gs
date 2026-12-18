@@ -185,6 +185,13 @@ function data_(ev, user) {
     };
   });
   var vip = vipRows_(ss).map(function (v) { return v.o; });
+  // Tickets: [token, order, seat, name, checked-in time, status]. Counts only; tokens never leave here.
+  var tix = { valid: 0, inn: 0, last: '' };
+  rows_(ss, 'Tickets').forEach(function (r) {
+    if (!r[0] || String(r[5]) !== 'ใช้ได้') return;
+    tix.valid++;
+    if (r[4]) { tix.inn++; var a = iso_(r[4]); if (a > tix.last) tix.last = a; }
+  });
   var log = [];
   if (admin) {
     log = rows_(ss, LOG_TAB).slice(-40).reverse().map(function (r) {
@@ -192,7 +199,7 @@ function data_(ev, user) {
     });
   }
   return { now: new Date().toISOString(), earlyEnd: ev.earlyEnd, role: user.role, seats: seats,
-    orders: orders, vip: vip, log: log };
+    orders: orders, vip: vip, log: log, tix: tix };
 }
 
 function vipSheet_(ss) {
