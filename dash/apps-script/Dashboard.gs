@@ -382,7 +382,7 @@ function logRow_(logSh, evKey, row) {
 }
 
 // Money sold outside this system (e.g. Ticketmelon phase 1 of Carols), typed in by an owner.
-// Script Property OTHER_REV = {event: {gross, fee, label, note, by, at}}
+// Script Property OTHER_REV = {event: {gross, fee, gw, label, note, by, at}} · all amounts incl. VAT
 function otherRev_() {
   try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('OTHER_REV') || '{}') || {}; } catch (e) { return {}; }
 }
@@ -392,9 +392,9 @@ function otherRevSave_(user, ev, p) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var all = otherRev_(), before = JSON.stringify(all[ev.key] || null);
-    var gross = Math.max(0, Number(p.gross) || 0), fee = Math.max(0, Number(p.fee) || 0);
-    if (!gross && !fee) delete all[ev.key];
-    else all[ev.key] = { gross: gross, fee: fee, label: clean_(p.label || 'Other channel', 60), note: clean_(p.note, 200), by: user.email, at: new Date().toISOString() };
+    var gross = Math.max(0, Number(p.gross) || 0), fee = Math.max(0, Number(p.fee) || 0), gw = Math.max(0, Number(p.gw) || 0);
+    if (!gross && !fee && !gw) delete all[ev.key];
+    else all[ev.key] = { gross: gross, fee: fee, gw: gw, label: clean_(p.label || 'Other channel', 60), note: clean_(p.note, 200), by: user.email, at: new Date().toISOString() };
     PropertiesService.getScriptProperties().setProperty('OTHER_REV', JSON.stringify(all));
     audit_(user.email, 'รายได้ช่องทางอื่น / Other revenue', ev.key, '', before + ' → ' + JSON.stringify(all[ev.key] || null));
     return all[ev.key] || null;

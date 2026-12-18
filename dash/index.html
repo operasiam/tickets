@@ -289,8 +289,9 @@ tr.ox td{background:#0f1730;color:var(--ink2);font-size:13px}
 <div class="adm" id="adm" hidden></div>
 <dialog id="odlg"><form method="dialog"><h3 style="margin:0">Sales from another channel</h3><div class="hint" style="margin-top:4px">For money sold outside this system, e.g. Ticketmelon phase 1. Added to the revenue card. Owners only; saved in the audit log.</div>
 <label>Channel name</label><input id="olab" maxlength="60" placeholder="Ticketmelon (phase 1)">
-<label>Gross sales incl. VAT (THB)</label><input id="ogross" type="number" min="0" step="1">
-<label>Their fees (THB, if known)</label><input id="ofee" type="number" min="0" step="1">
+<label>Gross sales incl. VAT (THB)</label><input id="ogross" type="number" min="0" step="0.01">
+<label>Their service fee incl. VAT (THB)</label><input id="ofee" type="number" min="0" step="0.01">
+<label>Their payment gateway fee incl. VAT (THB)</label><input id="ogw" type="number" min="0" step="0.01">
 <label>Note</label><input id="onote" maxlength="200">
 <div class="row"><button value="cancel">Cancel</button><button value="ok" class="g" style="background:var(--vip);color:#111;font-weight:600">Save</button></div></form></dialog>
 <dialog id="vdlg"><form method="dialog" id="vform"><h3 style="margin:0" id="vdt"></h3>
@@ -342,7 +343,7 @@ function ost(o){const s=o.st||'';if(/ยกเลิก|cancel/i.test(s))return 
 const feeRate=o=>{const m=String(o.pm||'').toUpperCase();if(m)return /PROMPT|QR/.test(m)?0.0027:/CARD/.test(m)?0.035:0.025;return FEE[String(o.pay||'').toLowerCase()]||0};
 // gross incl. VAT → VAT part, estimated Beam fee, money left
 const feeOf=o=>o.fee!=null&&!isNaN(o.fee)?o.fee:o.paid*feeRate(o);
-function money(paidO,vipPaidL,oth){let g=0,fee=0,og=0,of=0;paidO.forEach(o=>{g+=o.paid;fee+=feeOf(o)});vipPaidL.forEach(v=>g+=v.total);if(oth){og=Number(oth.gross)||0;of=Number(oth.fee)||0}const own=g;g+=og;const vat=g-g/(1+VAT);return {g,own,og,of,vat,fee,net:g-vat-fee-of}}
+function money(paidO,vipPaidL,oth){let g=0,fee=0,og=0,of=0;paidO.forEach(o=>{g+=o.paid;fee+=feeOf(o)});vipPaidL.forEach(v=>g+=v.total);let ogw=0;if(oth){og=Number(oth.gross)||0;of=Number(oth.fee)||0;ogw=Number(oth.gw)||0}const own=g;g+=og;const vat=g-g/(1+VAT);return {g,own,og,of,ogw,vat,fee,net:g-vat-fee-of-ogw}}
 const netOf=o=>o.paid/(1+VAT)-feeOf(o);
 const can=r=>!!(ME&&ME.can&&ME.can.includes(r)),SE=()=>!!D&&(can('seats')||can('vip')),OWN=()=>!!(ME&&ME.tier==='owner');
 
@@ -454,7 +455,7 @@ function overview(admin){const today=dkey(D.now),yest=dkey(new Date(new Date(D.n
   const rc=rate(/CARD/),rq=rate(/PROMPT|QR/),rl=[rc&&'cards '+rc,rq&&'PromptPay '+rq].filter(Boolean).join(', ')||'cards 3.5%, PromptPay 0.27%';
   const cell=(l,v,h)=>'<div class="dc"><span>'+l+'</span><b>'+v+'</b>'+(h?'<small>'+h+'</small>':'')+'</div>';
   $('kpis').innerHTML='<div class="kpi hero"><div class="l">'+(real?'Total revenue after deductions':'Estimated total revenue after deductions')+'</div><div class="v">'+B(m.net-MPFEE)+'</div>'+
-   '<div class="ded2">'+cell('Gross sales',B(m.g),D.other?'this system '+B(m.own)+' + '+esc(D.other.label)+' '+B(m.og)+(OWN()?' · <a href="#" id="oedit" style="color:var(--acc)">edit</a>':''):'what customers paid'+(OWN()?' · <a href="#" id="oedit" style="color:var(--acc)">+ other channel</a>':''))+cell('Before VAT',B(m.g-m.vat))+cell('VAT 7%','−'+B(m.vat))+cell('Beam Checkout Fee','−'+B(m.fee),'('+rl+')'+(real?'':' · some estimated'))+(m.of?cell(esc(String(D.other.label||'Other channel').replace(/\s*\(.*\)\s*/,''))+' fee','−'+B(m.of),'incl. VAT'):'')+cell('Not paid yet',B(M.unpaid))+cell('Max Production fees','−'+B(MPFEE))+'</div>'+
+   '<div class="ded2">'+cell('Gross sales',B(m.g),D.other?'this system '+B(m.own)+' + '+esc(D.other.label)+' '+B(m.og)+(OWN()?' · <a href="#" id="oedit" style="color:var(--acc)">edit</a>':''):'what customers paid'+(OWN()?' · <a href="#" id="oedit" style="color:var(--acc)">+ other channel</a>':''))+cell('Before VAT',B(m.g-m.vat))+cell('VAT 7%','−'+B(m.vat))+cell('Beam Checkout Fee','−'+B(m.fee),'('+rl+')'+(real?'':' · some estimated'))+(m.of?cell(esc(String(D.other.label||'Other channel').replace(/\s*\(.*\)\s*/,''))+' fee','−'+B(m.of),'incl. VAT'):'')+(m.ogw?cell(esc(String(D.other.label||'Other channel').replace(/\s*\(.*\)\s*/,''))+' payment gateway fee','−'+B(m.ogw),'incl. VAT'):'')+cell('Not paid yet',B(M.unpaid))+cell('Max Production fees','−'+B(MPFEE))+'</div>'+
    (EV.noteEn&&!D.other?'<div class="d" style="color:var(--acc)">'+esc(EV.noteEn)+'</div>':'')+'<div class="bar"><i style="width:'+Math.min(100,m.net/potential*100)+'%"></i></div></div>'+
    '<div class="kpi"><div class="l">Today (incl. VAT)</div><div class="v">'+B(day(today,1))+'</div><div class="d">Yesterday '+B(day(yest,1))+' · '+day(today,2)+' seats today</div></div>'+
    '<div class="kpi"><div class="l">Comps + VIP</div><div class="v">'+(comp+vipv)+'</div><div class="d">Free '+comp+' · paying VIP '+vipv+'</div></div>'+
@@ -646,8 +647,8 @@ async function act(op,p){if(busy)return;if(op==='vip'&&!String(p.guest).trim()){
 function editVip(id){const v=D.vip.find(x=>x.id===id);if(!v)return;$('vdt').textContent='Edit '+(v.guest||id);$('vg').value=v.group;$('vn').value=v.guest;$('vs').value=v.st;$('vp').value=v.price||'';$('vno').value=v.note;
   const fx=()=>{const f=$('vs').value===VST[0][0];$('vp').disabled=f;if(f)$('vp').value=''};$('vs').onchange=fx;fx();
   $('vdlg').onclose=()=>{if($('vdlg').returnValue==='ok')act('vipUpdate',{id,group:$('vg').value,guest:$('vn').value,st:$('vs').value,price:Number($('vp').value)||0,note:$('vno').value})};$('vdlg').returnValue='';$('vdlg').showModal()}
-function editOther(){const o=D.other||{};$('olab').value=o.label||'Ticketmelon (phase 1)';$('ogross').value=o.gross||'';$('ofee').value=o.fee||'';$('onote').value=o.note||'';
-  $('odlg').onclose=async()=>{if($('odlg').returnValue!=='ok')return;try{D.other=await api('otherRev',EVK,{label:$('olab').value,gross:Number($('ogross').value)||0,fee:Number($('ofee').value)||0,note:$('onote').value});render()}catch(e){alert(errText(e.message))}};$('odlg').returnValue='';$('odlg').showModal()}
+function editOther(){const o=D.other||{};$('olab').value=o.label||'Ticketmelon (phase 1)';$('ogross').value=o.gross||'';$('ofee').value=o.fee||'';$('ogw').value=o.gw||'';$('onote').value=o.note||'';
+  $('odlg').onclose=async()=>{if($('odlg').returnValue!=='ok')return;try{D.other=await api('otherRev',EVK,{label:$('olab').value,gross:Number($('ogross').value)||0,fee:Number($('ofee').value)||0,gw:Number($('ogw').value)||0,note:$('onote').value});render()}catch(e){alert(errText(e.message))}};$('odlg').returnValue='';$('odlg').showModal()}
 // ---- Team & permissions (owners) ----
 const RN={seats:['Hold seats','hold / release'],vip:['VIP & comps','record guests'],contacts:['Contacts','buyer e-mail, phone'],export:['Export','download lists'],audit:['Audit log','see all changes'],prices:['Prices','part 2'],promo:['Promo codes','part 2'],refunds:['Refunds','part 2'],page:['Page text','part 2: swap text & poster'],layout:['Theme & layout','owners only']};
 const ADMIN_DEF=['seats','vip','contacts','export','audit'];let TEAM=null;
