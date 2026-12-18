@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>เช็คอินหน้าประตู · Door check-in</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b1119">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1119;--line:#1f2c3d;--mute:#9eabbb;--ok:#0fa958;--bad:#d6293e;--warn:#e08a00;--acc:#348dcc}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:#fff;font:18px/1.5 "Prompt",system-ui,sans-serif;-webkit-user-select:none;user-select:none;overflow:hidden}
+#scan{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:15px}
+header b{font-size:17px}header .sp{flex:1}
+header button,.btn{background:#16202e;color:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--mute);display:inline-block}
+.dot.on{background:var(--ok);box-shadow:0 0 0 4px #0fa95833}
+main{position:absolute;top:58px;left:0;right:0;bottom:0;display:flex;flex-direction:column}
+#res{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;transition:background .15s}
+#res.ok{background:var(--ok)}#res.bad{background:var(--bad)}#res.warn{background:var(--warn)}#res.busy{background:#17324d}
+#res .ic{font-size:clamp(60px,14vw,130px);line-height:1;font-weight:800}
+#res .h{font-size:clamp(34px,7vw,64px);font-weight:800;line-height:1.15;margin-top:6px}
+#res .seat{font-size:clamp(40px,10vw,96px);font-weight:800;line-height:1.1;margin-top:10px;letter-spacing:.01em}
+#res .sub{font-size:clamp(18px,3.4vw,26px);margin-top:8px;opacity:.95}
+#res .en{font-size:clamp(14px,2.4vw,18px);opacity:.8;margin-top:2px}
+#res.idle .ic{color:var(--acc)}
+#hist{max-height:30vh;overflow:auto;border-top:1px solid var(--line);font-size:15px}
+#hist div{display:flex;gap:10px;padding:7px 14px;border-bottom:1px solid #141d29}
+#hist .t{color:var(--mute);width:48px}#hist .s{width:26px;text-align:center}#hist .x{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.modal{position:fixed;inset:0;background:#000c;display:flex;align-items:center;justify-content:center;padding:20px;z-index:9}
+.box{background:#121a26;border:1px solid var(--line);border-radius:16px;padding:22px;width:min(440px,100%);-webkit-user-select:text;user-select:text}
+.box h2{margin:0 0 10px;font-size:22px}.box p{color:var(--mute);font-size:15px;margin:6px 0}
+.box input,.box select{width:100%;font:inherit;font-size:22px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0b1119;color:#fff;margin:6px 0 12px}
+.box .pri{width:100%;background:var(--acc);border:0;color:#fff;font-weight:600;font-size:18px;padding:12px;border-radius:10px;cursor:pointer}
+.err{color:#ff7b8a;font-size:15px;min-height:22px}
+#warnkb{background:var(--warn);color:#000;padding:8px 14px;font-size:15px;font-weight:600}
+</style>
+</head>
+<body>
+<input id="scan" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="none" aria-label="scanner input">
+<header><span class="dot" id="dot"></span><b id="evn"></b><span class="sp"></span><span id="cnt"></span><button id="bset">ตั้งค่า</button></header>
+<main>
+<div id="warnkb" hidden>แป้นพิมพ์ของเครื่องนี้เป็นภาษาไทย ระบบแปลงให้อัตโนมัติแล้ว แต่ถ้าสแกนไม่ผ่าน ให้เปลี่ยนแป้นพิมพ์เป็น English (US)</div>
+<div id="res" class="idle"></div>
+<div id="hist"></div>
+</main>
+<div class="modal" id="setup" hidden><div class="box">
+<h2>ตั้งค่าเครื่องตรวจบัตร</h2>
+<p>เลือกงาน แล้วใส่ PIN ทีมงานตรวจบัตร (ใส่ครั้งเดียว เครื่องจะจำไว้)</p>
+<select id="sev"></select>
+<input id="spin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN ทีมงาน">
+<div class="err" id="serr"></div>
+<button class="pri" id="sgo">เริ่มสแกน / Start</button>
+<p style="margin-top:14px">วิธีต่อเครื่องสแกน: เปิดบลูทูธของ iPad/มือถือ แล้วจับคู่กับเครื่องสแกน (โหมดคีย์บอร์ด HID) เปิดหน้านี้ค้างไว้ สแกน QR บนบัตรลูกค้าได้เลย ไม่ต้องแตะจอ</p>
+</div></div>
+<script>
+const EVENTS={
+ nyc2027:{th:'From Vienna to Bangkok · 9 ม.ค. 2027',api:'https://script.google.com/macros/s/AKfycbyDCotw8U-EZMCVla-GBZYyolYVSFY1vJu5Vk-IiRU1EJaCCA06buwAwy9vWaG_w6Eo/exec'},
+ carols2026:{th:'Carols and Kings · 22 ธ.ค. 2026',api:'https://script.google.com/macros/s/AKfycbztKgnRe7ZCsW8cfrecnD5VXZefJ4_XPF33wm9eVe5Yh5K3DGmlWZ3Yhb50Q0YZyxS-/exec'}
+};
+const $=id=>document.getElementById(id);
+let EVK=new URLSearchParams(location.search).get('ev')||localStorage.getItem('ci_ev')||'nyc2027';if(!EVENTS[EVK])EVK='nyc2027';
+let PIN=localStorage.getItem('ci_pin_'+EVK)||'';
+let HIST=[];try{HIST=JSON.parse(localStorage.getItem('ci_hist_'+EVK)||'[]')}catch(e){}
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function call(fn,args){const r=await fetch(EVENTS[EVK].api+'?api='+fn+'&a='+encodeURIComponent(JSON.stringify(args))+'&_='+Date.now(),{credentials:'omit',cache:'no-store'});const j=await r.json();if(!j.ok)throw new Error(j.error);return j.result}
+
+/* Thai Kedmanee keyboard -> US keys, for scanners paired to a device whose keyboard is set to Thai */
+const TH='ๅ/-ภถุึคตจขชๆไำพะัีรนยบลฃฟหกดเ้่าสวงผปแอิืทมใฝ+๑๒๓๔ู฿๕๖๗๘๙๐"ฎฑธํ๊ณฯญฐ,ฅฤฆฏโฌ็๋ษศซ.()ฉฮฺ์?ฒฬฦ';
+const US='1234567890-=qwertyuiop[]\\asdfghjkl;\'zxcvbnm,./!@#$%^&*()_+QWERTYUIOP{}|ASDFGHJKL:"ZXCVBNM<>?';
+const KM={};for(let i=0;i<Math.min(TH.length,US.length);i++)KM[TH[i]]=US[i];
+function deThai(s){if(!/[\u0E00-\u0E7F]/.test(s))return {s,th:false};return {s:[...s].map(c=>KM[c]!==undefined?KM[c]:c).join(''),th:true}}
+function tokenOf(raw){let {s,th}=deThai(String(raw||'').trim());if(th)$('warnkb').hidden=false;
+ let m=s.match(/[?&]t=([A-Za-z0-9]{16,40})/i);if(m)return m[1];
+ m=s.match(/^[A-Za-z0-9]{16,40}$/);return m?m[0]:null}
+
+/* sounds */
+let AC=null;function beep(kind){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const seq=kind==='ok'?[[880,.09],[1320,.14]]:kind==='bad'?[[220,.35],[0,.08],[220,.35]]:[[520,.2]];let t=AC.currentTime;seq.forEach(([f,d])=>{if(f){const o=AC.createOscillator(),g=AC.createGain();o.type=kind==='bad'?'square':'sine';o.frequency.value=f;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d)}t+=d});if(navigator.vibrate)navigator.vibrate(kind==='ok'?80:[200,80,200])}catch(e){}}
+
+function show(cls,html){const r=$('res');r.className=cls;r.innerHTML=html}
+function idle(){show('idle','<div class="ic">⌁</div><div class="h">พร้อมสแกน</div><div class="en">Ready · scan the QR on the ticket</div>')}
+let idleT=null;function later(){clearTimeout(idleT);idleT=setTimeout(idle,6000)}
+function renderHist(){const ok=HIST.filter(h=>h.s==='ok').length;$('cnt').textContent='เข้าแล้ว '+ok+' (เครื่องนี้)';
+ $('hist').innerHTML=HIST.slice(0,30).map(h=>'<div><span class="t">'+esc(h.t)+'</span><span class="s">'+(h.s==='ok'?'✅':h.s==='used'?'⛔':'❌')+'</span><span class="x">'+esc(h.x)+'</span></div>').join('')}
+function addHist(s,x){const d=new Date();HIST.unshift({t:String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),s,x});HIST=HIST.slice(0,300);try{localStorage.setItem('ci_hist_'+EVK,JSON.stringify(HIST))}catch(e){}renderHist()}
+
+/* queue so fast consecutive scans are all checked, in order */
+const Q=[];let running=false,last={tk:'',at:0};
+function enqueue(raw){const tk=tokenOf(raw);
+ if(!tk){beep('bad');show('bad','<div class="ic">✕</div><div class="h">อ่าน QR ไม่ได้</div><div class="sub">ไม่ใช่ QR บัตรของงานนี้</div><div class="en">Not a ticket QR</div>');addHist('bad','อ่าน QR ไม่ได้');later();return}
+ if(tk===last.tk&&Date.now()-last.at<4000)return; /* same QR read twice by the scanner */
+ last={tk,at:Date.now()};Q.push(tk);pump()}
+async function pump(){if(running)return;running=true;
+ while(Q.length){const tk=Q.shift();show('busy','<div class="ic">…</div><div class="h">กำลังตรวจ</div><div class="en">Checking</div>');
+  let r=null,err=null;
+  for(let a=0;a<2&&!r;a++){try{r=await call('checkin',[tk,PIN]);if(r&&r.s==='invalid'&&/[A-Z]/.test(tk)&&/^[0-9A-Fa-f]+$/.test(tk))r=await call('checkin',[tk.toLowerCase(),PIN])}catch(e){err=e}}
+  if(!r){beep('warn');show('warn','<div class="ic">!</div><div class="h">เน็ตมีปัญหา</div><div class="sub">สแกนบัตรใบนี้ใหม่อีกครั้ง</div><div class="en">Network problem · scan again</div>');last={tk:'',at:0};addHist('bad','เน็ตมีปัญหา');later();continue}
+  if(r.s==='pin'){PIN='';localStorage.removeItem('ci_pin_'+EVK);Q.length=0;openSetup('PIN ไม่ถูกต้อง');break}
+  if(r.s==='ok'){beep('ok');show('ok','<div class="ic">✓</div><div class="h">ผ่าน · เชิญเข้างาน</div><div class="seat">'+esc(r.seat)+'</div><div class="sub">'+esc(r.name)+' · '+esc(r.no)+'</div><div class="en">Welcome · checked in '+esc(r.time)+'</div>');addHist('ok',r.seat+' · '+r.name)}
+  else if(r.s==='used'){beep('bad');show('bad','<div class="ic">⛔</div><div class="h">บัตรนี้สแกนเข้าไปแล้ว</div><div class="seat">'+esc(r.seat)+'</div><div class="sub">เข้าไปเมื่อ '+esc(r.date||'')+' '+esc(r.time)+' · '+esc(r.name)+' · '+esc(r.no)+'</div><div class="en">Already used</div>');addHist('used',r.seat+' · ใช้แล้ว '+r.time)}
+  else{beep('bad');show('bad','<div class="ic">✕</div><div class="h">บัตรไม่ถูกต้อง</div><div class="sub">ไม่พบบัตร หรือบัตรถูกยกเลิกแล้ว<br>ส่งลูกค้าไปที่โต๊ะลงทะเบียน</div><div class="en">Invalid or cancelled ticket</div>');addHist('bad','บัตรไม่ถูกต้อง/ยกเลิก')}
+  later()}
+ running=false}
+
+/* scanner = keyboard: collect characters, submit on Enter (or after a short pause if the scanner sends no Enter) */
+const inp=$('scan');let pauseT=null;
+inp.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();clearTimeout(pauseT);const v=inp.value;inp.value='';if(v.trim())enqueue(v)}});
+inp.addEventListener('input',()=>{clearTimeout(pauseT);pauseT=setTimeout(()=>{const v=inp.value;if(tokenOf(v)){inp.value='';enqueue(v)}},350)});
+function focusScan(){if($('setup').hidden){inp.focus({preventScroll:true})}}
+setInterval(focusScan,700);document.addEventListener('click',focusScan);inp.addEventListener('blur',()=>setTimeout(focusScan,50));
+
+function online(){$('dot').className='dot'+(navigator.onLine&&PIN?' on':'')}
+addEventListener('online',online);addEventListener('offline',online);
+let WL=null;async function wake(){try{WL=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wake()});
+
+function openSetup(msg){$('sev').innerHTML=Object.entries(EVENTS).map(([k,v])=>'<option value="'+k+'"'+(k===EVK?' selected':'')+'>'+esc(v.th)+'</option>').join('');$('spin').value='';$('serr').textContent=msg||'';$('setup').hidden=false;setTimeout(()=>$('spin').focus(),50)}
+$('bset').onclick=()=>openSetup('');
+$('sgo').onclick=async()=>{const k=$('sev').value,p=$('spin').value.trim();if(!p){$('serr').textContent='ใส่ PIN ก่อนครับ';return}
+ beep('ok');$('sgo').disabled=true;$('serr').textContent='กำลังตรวจ PIN…';const prev=EVK;EVK=k;
+ try{const r=await call('checkin',['0000000000000000PINCHECK',p]);if(r.s==='pin'){$('serr').textContent='PIN ไม่ถูกต้อง';EVK=prev;return}
+  PIN=p;localStorage.setItem('ci_ev',k);localStorage.setItem('ci_pin_'+k,p);try{HIST=JSON.parse(localStorage.getItem('ci_hist_'+k)||'[]')}catch(e){HIST=[]}
+  $('setup').hidden=true;start()}catch(e){$('serr').textContent='ต่อเน็ตไม่ได้ ลองใหม่';EVK=prev}finally{$('sgo').disabled=false}};
+$('spin').addEventListener('keydown',e=>{if(e.key==='Enter')$('sgo').click()});
+function start(){$('evn').textContent=EVENTS[EVK].th;online();renderHist();idle();wake();focusScan()}
+if(PIN)start();else{$('evn').textContent=EVENTS[EVK].th;renderHist();idle();openSetup('')}
+</script>
+</body>
+</html>
