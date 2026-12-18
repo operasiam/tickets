@@ -320,10 +320,11 @@ const tfmt=(d,s)=>new Date(d).toLocaleTimeString('en-GB',Object.assign({timeZone
 const DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const OSTN={paid:'Paid',comp:'Complimentary',pend:'Pending payment',exp:'Expired',cx:'Cancelled'};
 function ost(o){const s=o.st||'';if(/ยกเลิก|cancel/i.test(s))return 'cx';if(/หมดเวลา|expire/i.test(s))return 'exp';if(o.ok)return o.paid>0?'paid':'comp';return 'pend'}
-const feeRate=o=>FEE[String(o.pay||'').toLowerCase()]||0;
+const feeRate=o=>{const m=String(o.pm||'').toUpperCase();if(m)return /PROMPT|QR/.test(m)?0.0025:0.03;return FEE[String(o.pay||'').toLowerCase()]||0};
 // gross incl. VAT → VAT part, estimated Beam fee, money left
-function money(paidO,vipPaidL){let g=0,fee=0;paidO.forEach(o=>{g+=o.paid;fee+=o.paid*feeRate(o)});vipPaidL.forEach(v=>g+=v.total);const vat=g-g/(1+VAT);return {g,vat,fee,net:g-vat-fee}}
-const netOf=o=>o.paid/(1+VAT)-o.paid*feeRate(o);
+const feeOf=o=>o.fee!=null&&!isNaN(o.fee)?o.fee:o.paid*feeRate(o);
+function money(paidO,vipPaidL){let g=0,fee=0;paidO.forEach(o=>{g+=o.paid;fee+=feeOf(o)});vipPaidL.forEach(v=>g+=v.total);const vat=g-g/(1+VAT);return {g,vat,fee,net:g-vat-fee}}
+const netOf=o=>o.paid/(1+VAT)-feeOf(o);
 
 // ---- state ----
 const PAGES=['overview','trends','analytics','orders','seatmap','checkin','pixel','promo','refunds','details'];
@@ -429,7 +430,7 @@ function overview(admin){const today=dkey(D.now),yest=dkey(new Date(new Date(D.n
   const potential=seats.reduce((a,s)=>a+EV.zones[s.p].full,0)/(1+VAT)*(1-FEE.beam);
   const day=(k,i)=>M.inc.filter(x=>dkey(x[0])===k).reduce((a,x)=>a+x[i],0);
   $('kpis').innerHTML='<div class="kpi hero"><div class="l">Estimated total revenue after deductions</div><div class="v">'+B(m.net)+'</div>'+
-   '<div class="ded"><span>Paid incl. VAT <b>'+B(m.g)+'</b></span><span>VAT 7% <b>−'+B(m.vat)+'</b></span><span>Beam fee est. <b>−'+B(m.fee)+'</b> <span style="color:var(--mute)">(cards 3%, PromptPay 0%)</span></span><span>Not paid yet <b>'+B(M.unpaid)+'</b></span></div>'+
+   '<div class="ded"><span>Paid incl. VAT <b>'+B(m.g)+'</b></span><span>VAT 7% <b>−'+B(m.vat)+'</b></span><span>Beam fee <b>−'+B(m.fee)+'</b> <span style="color:var(--mute)">('+(M.paidO.every(o=>o.fee!=null)?'real fees from Beam':'real from Beam where known, else cards 3%')+')</span></span><span>Not paid yet <b>'+B(M.unpaid)+'</b></span></div>'+
    (EV.noteEn?'<div class="d" style="color:var(--acc)">'+esc(EV.noteEn)+'</div>':'')+'<div class="d" style="color:var(--mute)">Estimate until the money lands in the bank; it may move a little day to day.</div><div class="bar"><i style="width:'+Math.min(100,m.net/potential*100)+'%"></i></div></div>'+
    '<div class="kpi"><div class="l">Today (incl. VAT)</div><div class="v">'+B(day(today,1))+'</div><div class="d">Yesterday '+B(day(yest,1))+' · '+day(today,2)+' seats today</div></div>'+
    '<div class="kpi"><div class="l">Comps + VIP</div><div class="v">'+(comp+vipv)+'</div><div class="d">Free '+comp+' · paying VIP '+vipv+'</div></div>'+
@@ -551,7 +552,7 @@ let OPG=0,OPEN=new Set();
 function oRows(){const q=$('oq').value.trim().toLowerCase(),f=$('ost').value;
   return D.orders.filter(o=>{if(f&&ost(o)!==f)return false;if(!q)return true;return [o.id,o.name,o.email,o.tel,o.code,o.seats.join(' '),o.seats.map(seatName).join(' '),rng(o.seats)].join(' ').toLowerCase().includes(q)}).sort((x,y)=>new Date(y.t)-new Date(x.t))}
 const cpB=id=>'<button class="cp" data-cp="'+esc(id)+'" title="Copy order number" aria-label="Copy order number">⧉</button>';
-function oDetail(o){return '<dl><dt>Seats</dt><dd>'+esc(rng(o.seats))+' ('+o.seats.length+')</dd><dt>Full price</dt><dd>'+B(o.full)+'</dd>'+(o.code?'<dt>Discount code</dt><dd>'+esc(o.code)+(o.disc?' · −'+B(o.disc):'')+'</dd>':'')+'<dt>Paid</dt><dd>'+B(o.paid)+(o.paid>0?' · after VAT &amp; fee est. '+B(netOf(o)):'')+'</dd><dt>Payment</dt><dd>'+esc(o.pay||'—')+'</dd><dt>Source</dt><dd>'+esc(srcName(o.src))+'</dd>'+(o.inv?'<dt>Tax invoice</dt><dd>'+esc(o.inv)+'</dd>':'')+(o.at?'<dt>Confirmed</dt><dd>'+dfmt(o.at,{year:'numeric'})+' '+tfmt(o.at)+'</dd>':'')+'<dt>Sheet status</dt><dd>'+esc(o.st||'—')+'</dd></dl>'}
+function oDetail(o){return '<dl><dt>Seats</dt><dd>'+esc(rng(o.seats))+' ('+o.seats.length+')</dd><dt>Full price</dt><dd>'+B(o.full)+'</dd>'+(o.code?'<dt>Discount code</dt><dd>'+esc(o.code)+(o.disc?' · −'+B(o.disc):'')+'</dd>':'')+'<dt>Paid</dt><dd>'+B(o.paid)+(o.paid>0?' · after VAT &amp; fee est. '+B(netOf(o)):'')+'</dd><dt>Payment</dt><dd>'+esc(o.pm||o.pay||'—')+(o.fee!=null?' · Beam fee '+B(o.fee)+' (real)':'')+'</dd><dt>Source</dt><dd>'+esc(srcName(o.src))+'</dd>'+(o.inv?'<dt>Tax invoice</dt><dd>'+esc(o.inv)+'</dd>':'')+(o.at?'<dt>Confirmed</dt><dd>'+dfmt(o.at,{year:'numeric'})+' '+tfmt(o.at)+'</dd>':'')+'<dt>Sheet status</dt><dd>'+esc(o.st||'—')+'</dd></dl>'}
 function ordersPage(admin){const a=oRows(),PS=50,pages=Math.max(1,Math.ceil(a.length/PS));OPG=Math.min(OPG,pages-1);const pg=a.slice(OPG*PS,OPG*PS+PS);
   $('oq').placeholder=admin?'Search order no., name, e-mail, phone or seat':'Search order no., name or seat';
   const paid=a.filter(o=>ost(o)==='paid');$('ocnt').textContent=a.length+' orders · '+paid.reduce((s,o)=>s+o.seats.length,0)+' paid seats · '+B(paid.reduce((s,o)=>s+o.paid,0));
@@ -565,7 +566,7 @@ $('pg-orders').addEventListener('click',e=>{const c=e.target.closest('.cp');if(c
   const r=e.target.closest('tr.or');if(r){OPEN.has(r.dataset.o)?OPEN.delete(r.dataset.o):OPEN.add(r.dataset.o);ordersPage(D.role==='admin')}});
 $('oq').oninput=$('ost').onchange=()=>{OPG=0;if(D)ordersPage(D.role==='admin')};
 $('oexp').onclick=()=>{if(!D)return;const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',H=['Order no.','Date','Time','Name','E-mail','Phone','Seats','Qty','Full price','Discount code','Discount','Paid','Status','Payment','Source','Tax invoice'];
-  const rows=oRows().map(o=>[o.id,dkey(o.t),tfmt(o.t),o.name,o.email||'',o.tel||'',o.seats.map(seatName).join(' '),o.seats.length,o.full,o.code,o.disc,o.paid,OSTN[ost(o)],o.pay,srcName(o.src),o.inv||'']);
+  const rows=oRows().map(o=>[o.id,dkey(o.t),tfmt(o.t),o.name,o.email||'',o.tel||'',o.seats.map(seatName).join(' '),o.seats.length,o.full,o.code,o.disc,o.paid,OSTN[ost(o)],o.pm||o.pay,srcName(o.src),o.inv||'']);
   const csv='\ufeff'+[H].concat(rows).map(r=>r.map(q).join(',')).join('\r\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=EVK+'-orders-'+dkey(D.now)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 
 // ---- Check-in / scan logs ----

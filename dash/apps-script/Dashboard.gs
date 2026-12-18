@@ -178,7 +178,9 @@ function data_(ev, user) {
       seats: seatList_(r[6]), full: Number(r[7]) || 0, paid: Number(r[8]) || 0,
       st: String(r[9]), ok: r[12] === true || String(r[9]).indexOf('ยืนยัน') >= 0,
       at: iso_(r[14]), code: String(r[16] || ''), disc: Number(r[17]) || 0,
-      pay: String(r[18] || ''), src: String(r[21] || '')
+      pay: String(r[18] || ''), src: String(r[21] || ''),
+      // filled by the booking script from Beam at confirm time: W method (CARD · VISA / QR_PROMPT_PAY), X fee incl. VAT, Y net
+      pm: String(r[22] || ''), fee: r[23] === '' || r[23] == null ? null : Number(r[23]), net: r[24] === '' || r[24] == null ? null : Number(r[24])
     };
     if (admin) { o.email = String(r[3] || ''); o.tel = String(r[4] || ''); o.inv = String(r[13] || ''); }
     return o;
