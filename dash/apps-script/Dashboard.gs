@@ -11,8 +11,12 @@
  *
  * Script Properties (Project Settings → Script Properties):
  *   CLIENT_ID  OAuth Web client ID (….apps.googleusercontent.com)
- *   ADMINS     comma separated e-mails that may edit seats
- *   VIEWERS    comma separated e-mails that may only look
+ *   OWNERS     comma separated owner e-mails (optional; default OWNERS_DEFAULT below).
+ *              Owners get every right and are the only ones who can change people's rights.
+ *              Owners can only be changed here, never from the dashboard.
+ *   USERS      written by the Team page: {email: {role: 'admin'|'viewer', rights: [...], name}}
+ *   ADMINS / VIEWERS  old comma lists, only used until the Team page saves USERS for the first time
+ *   AUDIT_SHEET id of the audit-log spreadsheet (created automatically on first use)
  *
  * Deploy → New deployment → Web app · Execute as: Me · Who has access: Anyone
  */
@@ -50,8 +54,14 @@ function doPost(e) {
     var a = req.a || [];
     var r;
     switch (req.api) {
-      case 'me': r = { email: user.email, role: user.role }; break;
-      case 'login': r = { session: newSession_(user.email), email: user.email, role: user.role }; break;
+      case 'me': r = { email: user.email, role: user.role, tier: user.tier, can: user.can }; break;
+      case 'login': r = { session: newSession_(user.email), email: user.email, role: user.role, tier: user.tier, can: user.can };
+        audit_(user.email, 'เข้าสู่ระบบ / Sign in', '', '', ''); break;
+      case 'users': r = usersList_(user); break;
+      case 'userSave': r = userSave_(user, a[0]); break;
+      case 'userDel': r = userDel_(user, a[0]); break;
+      case 'audit': r = auditList_(user, a[0]); break;
+      case 'otherRev': r = otherRevSave_(user, ev_(a[0]), a[1]); break;
       case 'logout': dropSession_(req.token); r = true; break;
       case 'data': r = data_(ev_(a[0]), user); break;
       case 'seats': r = seats_(ev_(a[0])); break;
@@ -110,10 +120,117 @@ function dropSession_(key) {
   if (key && String(key).indexOf('s_') === 0) PropertiesService.getScriptProperties().deleteProperty('sess_' + hash_(key));
 }
 
+// ---------- people & rights ----------
+// seats: hold / release seats · vip: record VIP & comps · contacts: see buyers' e-mail and phone
+// export: download order lists · audit: read the audit log
+// prices / promo / refunds / page: for part-2 pages (set now, used when those pages arrive)
+// layout: theme, page layout, poster size and position: owners only
+var RIGHTS = ['seats', 'vip', 'contacts', 'export', 'audit', 'prices', 'promo', 'refunds', 'page', 'layout'];
+var ADMIN_DEFAULT = ['seats', 'vip', 'contacts', 'export', 'audit'];
+var OWNERS_DEFAULT = ['nath@operasiam.com', 'nath.tbn@gmail.com'];
+
+function owners_() {
+  var o = list_('OWNERS');
+  return o.length ? o : OWNERS_DEFAULT;
+}
+
+function users_() {
+  var raw = PropertiesService.getScriptProperties().getProperty('USERS'), u = {};
+  if (raw) {
+    try { u = JSON.parse(raw) || {}; } catch (e) { u = {}; }
+  } else {
+    list_('ADMINS').forEach(function (e) { u[e] = { role: 'admin', rights: ADMIN_DEFAULT.slice() }; });
+    list_('VIEWERS').forEach(function (e) { if (!u[e]) u[e] = { role: 'viewer', rights: [] }; });
+  }
+  owners_().forEach(function (e) { u[e] = { role: 'owner', rights: RIGHTS.slice(), name: (u[e] && u[e].name) || '' }; });
+  return u;
+}
+
 function role_(email) {
-  var role = list_('ADMINS').indexOf(email) >= 0 ? 'admin' : list_('VIEWERS').indexOf(email) >= 0 ? 'viewer' : '';
-  if (!role) throw new Error('notallowed:' + email);
-  return { email: email, role: role };
+  var u = users_()[email];
+  if (!u) throw new Error('notallowed:' + email);
+  var tier = u.role === 'owner' ? 'owner' : u.role === 'admin' ? 'admin' : 'viewer';
+  var can = tier === 'owner' ? RIGHTS.slice() : (u.rights || []).filter(function (r) { return RIGHTS.indexOf(r) >= 0 && r !== 'layout'; });
+  return { email: email, role: tier === 'viewer' ? 'viewer' : 'admin', tier: tier, can: can };
+}
+
+function need_(user, right) {
+  if (user.can.indexOf(right) < 0) throw new Error('readonly');
+}
+
+function usersList_(user) {
+  if (user.tier !== 'owner') throw new Error('readonly');
+  var u = users_();
+  return { rights: RIGHTS, users: Object.keys(u).sort().map(function (e) {
+    return { email: e, role: u[e].role, rights: u[e].rights || [], name: u[e].name || '' }; }) };
+}
+
+function saveUsers_(u) {
+  var keep = {};
+  Object.keys(u).forEach(function (e) { if (u[e].role !== 'owner') keep[e] = { role: u[e].role, rights: u[e].rights, name: u[e].name || '' }; });
+  PropertiesService.getScriptProperties().setProperty('USERS', JSON.stringify(keep));
+}
+
+function userSave_(user, p) {
+  if (user.tier !== 'owner') throw new Error('readonly');
+  p = p || {};
+  var email = String(p.email || '').trim().toLowerCase();
+  if (!/^[^\s@,;]+@[^\s@,;]+\.[a-z]{2,}$/.test(email) || email.length > 120) throw new Error('bademail');
+  if (owners_().indexOf(email) >= 0) throw new Error('owner');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var u = users_(), before = u[email] ? JSON.stringify({ role: u[email].role, rights: u[email].rights }) : 'new';
+    var role = p.role === 'admin' ? 'admin' : 'viewer';
+    var rights = (p.rights || []).map(String).filter(function (r) { return RIGHTS.indexOf(r) >= 0 && r !== 'layout'; });
+    u[email] = { role: role, rights: rights, name: clean_(p.name, 60) };
+    saveUsers_(u);
+    audit_(user.email, 'สิทธิ์ / Rights', '', email, before + ' → ' + JSON.stringify({ role: role, rights: rights }));
+  } finally { lock.releaseLock(); }
+  return usersList_(user);
+}
+
+function userDel_(user, p) {
+  if (user.tier !== 'owner') throw new Error('readonly');
+  var email = String((p && p.email) || '').trim().toLowerCase();
+  if (owners_().indexOf(email) >= 0) throw new Error('owner');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var u = users_();
+    if (!u[email]) throw new Error('notfound');
+    delete u[email];
+    saveUsers_(u);
+    audit_(user.email, 'ลบผู้ใช้ / Remove user', '', email, '');
+  } finally { lock.releaseLock(); }
+  return usersList_(user);
+}
+
+// ---------- audit log: one spreadsheet for every change, sign-in and rights edit ----------
+var AUDIT_HEAD = ['เวลา / Time', 'อีเมล / Email', 'การกระทำ / Action', 'งาน / Event', 'ที่นั่ง หรือ ผู้ใช้ / Seats or user', 'รายละเอียด / Details'];
+function auditSheet_() {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('AUDIT_SHEET'), ss;
+  if (id) { try { ss = SpreadsheetApp.openById(id); } catch (e) { ss = null; } }
+  if (!ss) {
+    ss = SpreadsheetApp.create('Opera Siam Dashboard · Audit log');
+    props.setProperty('AUDIT_SHEET', ss.getId());
+    var sh0 = ss.getSheets()[0];
+    sh0.setName('Audit');
+    sh0.getRange(1, 1, 1, AUDIT_HEAD.length).setValues([AUDIT_HEAD]).setFontWeight('bold');
+    sh0.setFrozenRows(1);
+  }
+  return ss.getSheetByName('Audit') || ss.getSheets()[0];
+}
+function audit_(email, action, ev, target, details) {
+  try { auditSheet_().appendRow([new Date(), email, action, ev || '', clean_(target, 300), clean_(details, 500)]); }
+  catch (e) { console.warn('audit failed: ' + e); }
+}
+function auditList_(user, p) {
+  need_(user, 'audit');
+  var sh = auditSheet_(), last = sh.getLastRow();
+  if (last < 2) return [];
+  var n = Math.min(1500, last - 1);
+  return sh.getRange(last - n + 1, 1, n, AUDIT_HEAD.length).getValues().reverse().map(function (r) {
+    return [iso_(r[0]), String(r[1]), String(r[2]), String(r[3]), String(r[4]), String(r[5])];
+  });
 }
 
 function auth_(token) {
@@ -169,7 +286,7 @@ function mask_(name) {
 
 function data_(ev, user) {
   var ss = SpreadsheetApp.openById(ev.sheet);
-  var admin = user.role === 'admin';
+  var admin = user.role === 'admin', contacts = user.can.indexOf('contacts') >= 0;
   var seats = seatRows_(ss);
   // Orders: only what the dashboard needs. E-mail and phone go to admins only (Orders page).
   var orders = rows_(ss, 'Orders').filter(function (r) { return r[0]; }).map(function (r) {
@@ -182,7 +299,8 @@ function data_(ev, user) {
       // filled by the booking script from Beam at confirm time: W method (CARD · VISA / QR_PROMPT_PAY), X fee incl. VAT, Y net
       pm: String(r[22] || ''), fee: r[23] === '' || r[23] == null ? null : Number(r[23]), net: r[24] === '' || r[24] == null ? null : Number(r[24])
     };
-    if (admin) { o.email = String(r[3] || ''); o.tel = String(r[4] || ''); o.inv = String(r[13] || ''); }
+    if (admin) o.inv = String(r[13] || '');
+    if (contacts) { o.email = String(r[3] || ''); o.tel = String(r[4] || ''); }
     return o;
   });
   var vip = vipRows_(ss).map(function (v) { return v.o; });
@@ -200,13 +318,13 @@ function data_(ev, user) {
   tix.scans.sort(function (x, y) { return x[0] < y[0] ? 1 : -1; });
   tix.scans = tix.scans.slice(0, 2000);
   var log = [];
-  if (admin) {
+  if (user.can.indexOf('audit') >= 0) {
     log = rows_(ss, LOG_TAB).slice(-40).reverse().map(function (r) {
       return [iso_(r[0]), String(r[1]), String(r[2]), String(r[3]), String(r[4])];
     });
   }
-  return { now: new Date().toISOString(), earlyEnd: ev.earlyEnd, role: user.role, seats: seats,
-    orders: orders, vip: vip, log: log, tix: tix };
+  return { now: new Date().toISOString(), earlyEnd: ev.earlyEnd, role: user.role, tier: user.tier, can: user.can, seats: seats,
+    orders: orders, vip: vip, log: log, tix: tix, other: otherRev_()[ev.key] || null };
 }
 
 // Seats: [id, status 0 free / 1 checking out / 2 sold / 3 held, tag]
@@ -257,12 +375,37 @@ function logSheet_(ss) {
 }
 
 // ---------- admin actions ----------
+// every row in the event's AdminLog tab is also copied to the audit log
+function logRow_(logSh, evKey, row) {
+  logSh.appendRow(row);
+  audit_(row[1], row[2], evKey, row[3], row[4]);
+}
+
+// Money sold outside this system (e.g. Ticketmelon phase 1 of Carols), typed in by an owner.
+// Script Property OTHER_REV = {event: {gross, fee, gw, label, note, by, at}} · all amounts incl. VAT
+function otherRev_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('OTHER_REV') || '{}') || {}; } catch (e) { return {}; }
+}
+function otherRevSave_(user, ev, p) {
+  if (user.tier !== 'owner') throw new Error('readonly');
+  p = p || {};
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var all = otherRev_(), before = JSON.stringify(all[ev.key] || null);
+    var gross = Math.max(0, Number(p.gross) || 0), fee = Math.max(0, Number(p.fee) || 0), gw = Math.max(0, Number(p.gw) || 0);
+    if (!gross && !fee && !gw) delete all[ev.key];
+    else all[ev.key] = { gross: gross, fee: fee, gw: gw, label: clean_(p.label || 'Other channel', 60), note: clean_(p.note, 200), by: user.email, at: new Date().toISOString() };
+    PropertiesService.getScriptProperties().setProperty('OTHER_REV', JSON.stringify(all));
+    audit_(user.email, 'รายได้ช่องทางอื่น / Other revenue', ev.key, '', before + ' → ' + JSON.stringify(all[ev.key] || null));
+    return all[ev.key] || null;
+  } finally { lock.releaseLock(); }
+}
 function clean_(s, n) {
   return String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').replace(/^[=+\-@]+/, '').trim().slice(0, n || 200);
 }
 
 function admin_(user, ev, op, p) {
-  if (user.role !== 'admin') throw new Error('readonly');
+  need_(user, op === 'vip' || op === 'vipUpdate' ? 'vip' : 'seats');
   p = p || {};
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -289,7 +432,7 @@ function admin_(user, ev, op, p) {
       var note = p.note != null ? clean_(p.note, 500) : vr.o.note;
       vipSh.getRange(vr.row, 3, 1, 10).setValues([[group, guest, vr.o.seats.join(', '), vr.o.seats.length,
         price, price * vr.o.seats.length, st, note, vr.o.by, now]]);
-      logSh.appendRow([now, user.email, 'แก้ VIP / Edit VIP', vr.o.seats.join(', '),
+      logRow_(logSh, ev.key, [now, user.email, 'แก้ VIP / Edit VIP', vr.o.seats.join(', '),
         vr.o.id + ' · ' + guest + ' · ' + st + (price ? ' · ฿' + price : '')]);
       return { id: vr.o.id };
     }
@@ -322,11 +465,11 @@ function admin_(user, ev, op, p) {
         tag = ev.vipPrefix + ('000' + n).slice(-3);
         vipSh.appendRow([tag, now, clean_(p.group, 80), guestName, seats.join(', '), seats.length, pr,
           pr * seats.length, stv, clean_(p.note, 500), user.email, now]);
-        logSh.appendRow([now, user.email, 'VIP / บัตรเชิญ', seats.join(', '),
+        logRow_(logSh, ev.key, [now, user.email, 'VIP / บัตรเชิญ', seats.join(', '),
           tag + ' · ' + guestName + ' · ' + stv + (pr ? ' · ฿' + pr : '')]);
       } else {
         tag = 'HOLD · ' + user.email.split('@')[0] + (p.note ? ' · ' + clean_(p.note, 80) : '');
-        logSh.appendRow([now, user.email, 'กันที่ / Hold', seats.join(', '), clean_(p.note, 200)]);
+        logRow_(logSh, ev.key, [now, user.email, 'กันที่ / Hold', seats.join(', '), clean_(p.note, 200)]);
       }
       var done = [];
       seats.forEach(function (s) {
@@ -336,7 +479,7 @@ function admin_(user, ev, op, p) {
         done.push(s);
       });
       SpreadsheetApp.flush();
-      if (failed.length) logSh.appendRow([now, user.email, 'ไม่ได้ / Not saved (taken)', failed.join(', '), tag]);
+      if (failed.length) logRow_(logSh, ev.key, [now, user.email, 'ไม่ได้ / Not saved (taken)', failed.join(', '), tag]);
       result = { tag: tag, seats: done, failed: failed };
     } else if (op === 'release') {
       var bad = seats.filter(function (s) { return String(vals[idx[s]][4]) !== ST.RES; });
@@ -358,7 +501,7 @@ function admin_(user, ev, op, p) {
           vipSh.getRange(v.row, 9, 1, 4).setValues([['ยกเลิก', note, v.o.by, now]]);
         }
       });
-      logSh.appendRow([now, user.email, 'ปล่อยที่ / Release', seats.join(', '), clean_(p.note, 200)]);
+      logRow_(logSh, ev.key, [now, user.email, 'ปล่อยที่ / Release', seats.join(', '), clean_(p.note, 200)]);
       SpreadsheetApp.flush();
       result = { seats: seats };
     } else {
