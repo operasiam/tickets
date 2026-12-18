@@ -119,6 +119,9 @@ dialog label{display:block;font-size:12.5px;color:var(--ink2);margin:10px 0 4px}
 dialog input,dialog select{width:100%}
 dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 @media(max-width:1000px){.kpis{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.srcrow{grid-template-columns:110px 1fr 80px}}
+a.hbtn{color:var(--ink2);font-size:13px;text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:7px 11px}a.hbtn:hover{color:var(--ink);border-color:#3a4a72}
+#ttab input[type=checkbox]{width:17px;height:17px;accent-color:#7a5cc0}#ttab td,#ttab th{text-align:center}#ttab td:first-child,#ttab th:first-child{text-align:left}
+.rt{font-size:11.5px;line-height:1.2}.rt small{display:block;color:var(--mute);font-weight:400}
 /* ---- v2 layout: home page + per-event sidebar ---- */
 #app{display:grid;grid-template-columns:1fr;min-height:100vh}
 body.inev #app{grid-template-columns:240px minmax(0,1fr)}
@@ -159,8 +162,8 @@ h1 .back{font-size:14px;font-weight:500;color:var(--ink2);text-decoration:none;m
 .ringc .rl{font-size:12.5px;color:var(--ink2);margin-top:4px}
 .top .kpis{grid-template-columns:repeat(3,1fr);margin:0}
 .top .kpi.hero{grid-column:span 3}
-.ded2{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px 14px;margin-top:10px;padding-top:10px;border-top:1px solid #24304f}.ded2 .dc{display:flex;flex-direction:column;font-size:12.5px;color:var(--ink2);min-width:0}.ded2 .dc b{color:var(--ink);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}.ded2 .dc small{color:var(--mute);font-size:11px}
-@media(max-width:1250px){.ded2{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.ded2{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px 14px;margin-top:10px;padding-top:10px;border-top:1px solid #24304f}.ded2 .dc{display:flex;flex-direction:column;font-size:12.5px;color:var(--ink2);min-width:0}.ded2 .dc b{color:var(--ink);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}.ded2 .dc small{color:var(--mute);font-size:11px}
+
 .ded{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--ink2);margin-top:6px}
 .ded b{color:var(--ink);font-weight:600}
 /* holds list */
@@ -214,6 +217,7 @@ tr.ox td{background:#0f1730;color:var(--ink2);font-size:13px}
 <div><div class="brand">OPERA SIAM · DASHBOARD</div><h1 id="evname"></h1><div class="sub" id="evsub"></div></div>
 <div class="hdr-r">
 <span class="upd"><span class="live" id="live"></span><span id="upd"></span></span>
+<a class="hbtn" id="hteam" href="#/team" hidden>Team &amp; permissions</a><a class="hbtn" id="haudit" href="#/audit" hidden>Audit log</a>
 <span class="pill" id="role"></span>
 <button id="out">Sign out</button>
 </div>
@@ -267,6 +271,12 @@ tr.ox td{background:#0f1730;color:var(--ink2);font-size:13px}
 <section class="pg" id="pg-refunds"><div class="soonbox" id="refsoon"></div></section>
 <section class="pg" id="pg-details"><div class="soonbox" id="detsoon"></div></section>
 
+<section class="pg" id="pg-team"><div class="card" style="margin-bottom:14px"><h2>Add a person</h2><div class="hint">They sign in with this Google account. New people must also be added as a test user in Google Cloud (OAuth consent screen) until the app is published.</div>
+<div class="tb"><input id="tmail" type="email" placeholder="name@example.com" style="flex:2;min-width:220px"><input id="tname" placeholder="Name (optional)" style="flex:1;min-width:140px"><select id="trole"><option value="viewer">View only</option><option value="admin">Admin</option></select><button id="tadd" class="g">Add</button></div><div class="msg" id="tmsg"></div></div>
+<div class="card"><h2>People &amp; rights</h2><div class="hint">Owners have every right and are changed only in the script settings. Every change here is saved in the audit log.</div><div class="tw"><table id="ttab"></table></div></div></section>
+<section class="pg" id="pg-audit"><div class="card"><div class="tb"><input type="search" id="aq" placeholder="Search action, seat, user or detail" autocomplete="off"><select id="awho"><option value="">Everyone</option></select><select id="aev"><option value="">All events</option></select><button id="aexp">Export CSV</button><span class="upd sp" id="acnt"></span></div>
+<div class="tw" style="max-height:72vh;overflow:auto"><table id="atab"></table></div></div></section>
+
 <div class="foot">Live data from Google Sheets · this page never touches payments</div>
 </main>
 </div>
@@ -277,6 +287,12 @@ tr.ox td{background:#0f1730;color:var(--ink2);font-size:13px}
 <div class="hint" style="margin:8px 0 0">Zoom with + − or Ctrl/⌘ + mouse wheel · drag to move the map · find a seat, e.g. A6 or II C23</div>
 </div>
 <div class="adm" id="adm" hidden></div>
+<dialog id="odlg"><form method="dialog"><h3 style="margin:0">Sales from another channel</h3><div class="hint" style="margin-top:4px">For money sold outside this system, e.g. Ticketmelon phase 1. Added to the revenue card. Owners only; saved in the audit log.</div>
+<label>Channel name</label><input id="olab" maxlength="60" placeholder="Ticketmelon (phase 1)">
+<label>Gross sales incl. VAT (THB)</label><input id="ogross" type="number" min="0" step="1">
+<label>Their fees (THB, if known)</label><input id="ofee" type="number" min="0" step="1">
+<label>Note</label><input id="onote" maxlength="200">
+<div class="row"><button value="cancel">Cancel</button><button value="ok" class="g" style="background:var(--vip);color:#111;font-weight:600">Save</button></div></form></dialog>
 <dialog id="vdlg"><form method="dialog" id="vform"><h3 style="margin:0" id="vdt"></h3>
 <label>Group, e.g. Somtow Guests, Sponsor</label><input id="vg" maxlength="80">
 <label>Guest name</label><input id="vn" maxlength="120">
@@ -326,8 +342,9 @@ function ost(o){const s=o.st||'';if(/ยกเลิก|cancel/i.test(s))return 
 const feeRate=o=>{const m=String(o.pm||'').toUpperCase();if(m)return /PROMPT|QR/.test(m)?0.0027:/CARD/.test(m)?0.035:0.025;return FEE[String(o.pay||'').toLowerCase()]||0};
 // gross incl. VAT → VAT part, estimated Beam fee, money left
 const feeOf=o=>o.fee!=null&&!isNaN(o.fee)?o.fee:o.paid*feeRate(o);
-function money(paidO,vipPaidL){let g=0,fee=0;paidO.forEach(o=>{g+=o.paid;fee+=feeOf(o)});vipPaidL.forEach(v=>g+=v.total);const vat=g-g/(1+VAT);return {g,vat,fee,net:g-vat-fee}}
+function money(paidO,vipPaidL,oth){let g=0,fee=0,og=0,of=0;paidO.forEach(o=>{g+=o.paid;fee+=feeOf(o)});vipPaidL.forEach(v=>g+=v.total);if(oth){og=Number(oth.gross)||0;of=Number(oth.fee)||0}const own=g;g+=og;const vat=g-g/(1+VAT);return {g,own,og,of,vat,fee,net:g-vat-fee-of}}
 const netOf=o=>o.paid/(1+VAT)-feeOf(o);
+const can=r=>!!(ME&&ME.can&&ME.can.includes(r)),SE=()=>!!D&&(can('seats')||can('vip')),OWN=()=>!!(ME&&ME.tier==='owner');
 
 // ---- state ----
 const PAGES=['overview','trends','analytics','orders','seatmap','checkin','pixel','promo','refunds','details'];
@@ -340,7 +357,7 @@ function rng(ids){const g={},o=[];ids.forEach(id=>{const s=byId[id];if(!s){o.pus
 const seatName=id=>{const s=byId[id];return s?(s.r===2?'II ':'')+s.row+s.n:id};
 
 // ---- routing: #/ = all events, #/<event>/<page> ----
-function parseHash(){const h=location.hash.replace(/^#\/?/,'').split('/');if(h[0]&&EVENTS[h[0]])return {ev:h[0],pg:PAGES.includes(h[1])?h[1]:'overview'};return {ev:null,pg:'home'}}
+function parseHash(){const h=location.hash.replace(/^#\/?/,'').split('/');if(h[0]==='team'||h[0]==='audit')return {ev:null,pg:h[0]};if(h[0]&&EVENTS[h[0]])return {ev:h[0],pg:PAGES.includes(h[1])?h[1]:'overview'};return {ev:null,pg:'home'}}
 (function(){const q=new URLSearchParams(location.search).get('ev');if(q&&EVENTS[q]&&!location.hash)history.replaceState(null,'',location.pathname+'#/'+q+'/overview')})();
 const IC={all:'<path d="M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z"/>',overview:'<path d="M3 12l9-8 9 8M5 10v10h14V10"/>',trends:'<path d="M3 20h18M6 16v-4M11 16V8M16 16v-6M20 7l-5 3-4-3-5 4"/>',
  analytics:'<circle cx="12" cy="12" r="9"/><path d="M12 3v9l7 5"/>',orders:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6"/>',seatmap:'<path d="M5 11V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4M4 11h16v4H4zM6 15v4M18 15v4"/>',
@@ -348,12 +365,12 @@ const IC={all:'<path d="M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z"/>',o
 const ic=k=>'<svg viewBox="0 0 24 24">'+IC[k]+'</svg>';
 function side(){const e='#/'+EVK+'/',a=(pg,lab,icon,cls,soon)=>'<a href="'+e+pg+'" class="'+(ROUTE.pg===pg?'on ':'')+(cls||'')+(soon?' soon':'')+'">'+(icon?ic(icon):'')+lab+(soon?'<small>part 2</small>':'')+'</a>';
   $('side').innerHTML='<div class="brand">OPERA SIAM</div><a href="#/">'+ic('all')+'All events</a><div class="sh">'+esc(EV.en)+'</div>'+a('overview','Overview','overview')+a('trends','Sales trends','trends')+a('analytics','Analytics','analytics')+a('orders','Orders','orders')+a('seatmap','Seat map','seatmap')+a('checkin','Check-in / scan logs','checkin')+
-   '<div class="sh">Marketing tools</div>'+a('promo','Promo codes','mkt','sub',1)+a('pixel','Meta Pixel','mkt','sub')+'<div class="sh">Coming next</div>'+a('refunds','Refunds','refunds','',1)+a('details','Event details & page','details','',1)}
+   '<div class="sh">Marketing tools</div>'+a('promo','Promo codes','mkt','sub',1)+a('pixel','Meta Pixel','mkt','sub')+(OWN()||can('audit')?'<div class="sh">Admin</div>'+(OWN()?'<a href="#/team">'+ic('details')+'Team &amp; permissions</a>':'')+(can('audit')?'<a href="#/audit">'+ic('orders')+'Audit log</a>':''):'')+'<div class="sh">Coming next</div>'+a('refunds','Refunds','refunds','',1)+a('details','Event details & page','details','',1)}
 function onRoute(){const r=parseHash();if(r.ev&&r.ev!==EVK){setEv(r.ev);SEL.clear();LOST=[];HIT.clear();admMsg='';D=ALL[r.ev]||null}ROUTE=r;
   document.body.classList.toggle('inev',!!r.ev);document.querySelectorAll('.pg').forEach(p=>p.classList.toggle('on',p.id==='pg-'+r.pg));
   const slot=r.pg==='seatmap'?'sm':'ov';$(slot+'-map').appendChild($('mapcard'));$(slot+'-adm').appendChild($('adm'));
   if(r.ev){side();$('allord').href='#/'+EVK+'/orders'}window.scrollTo(0,0);
-  if(!ME)return;if(r.ev){if(D)render();load()}else{renderHome();loadAll()}fastPoll()}
+  if(!ME)return;if(r.ev){if(D)render();load()}else if(r.pg==='team')teamPage();else if(r.pg==='audit')auditPage();else{renderHome();loadAll()}fastPoll()}
 window.addEventListener('hashchange',onRoute);
 
 // ---- auth & api ----
@@ -379,13 +396,13 @@ $('vs').innerHTML=VST.slice(0,3).map(v=>'<option value="'+v[0]+'">'+v[1]+'</opti
 // ---- load ----
 async function load(){const k=EVK;try{const d=await api('data',k);ALL[k]=d;if(k!==EVK||!ROUTE.ev)return;D=d;$('live').classList.remove('off');render()}catch(e){if(signinErr(e))return;$('live').classList.add('off');$('upd').textContent='Could not load, retrying'}}
 async function loadAll(){try{const ks=Object.keys(EVENTS),r=await Promise.all(ks.map(k=>api('data',k)));ks.forEach((k,i)=>ALL[k]=r[i]);$('live').classList.remove('off');if(!ROUTE.ev)renderHome()}catch(e){if(signinErr(e))return;$('live').classList.add('off');$('upd').textContent='Could not load, retrying'}}
-setInterval(()=>{if(!ME||busy||document.visibilityState!=='visible')return;ROUTE.ev?(D&&load()):loadAll()},60000);
-document.addEventListener('visibilitychange',()=>{if(ME&&document.visibilityState==='visible')ROUTE.ev?load():loadAll()});
+setInterval(()=>{if(!ME||busy||document.visibilityState!=='visible'||ROUTE.pg==='team'||ROUTE.pg==='audit')return;ROUTE.ev?(D&&load()):loadAll()},60000);
+document.addEventListener('visibilitychange',()=>{if(ME&&document.visibilityState==='visible'&&ROUTE.pg==='home'||ROUTE.ev)ROUTE.ev?load():loadAll()});
 // Seat map / selecting: light seat-only refresh every 8 s so a seat a customer takes mid-selection is flagged at once
 const FAST=8000;let fastT=null,lastSeatCheck=null;
 function fastPoll(){clearTimeout(fastT);fastT=setTimeout(async()=>{
   if(ME&&D&&ROUTE.ev&&(ROUTE.pg==='seatmap'||SEL.size)&&!busy&&document.visibilityState==='visible'){
-    try{const r=await api('seats',EVK);if(D&&r&&r.seats){D.seats=r.seats;D.now=r.now;lastSeatCheck=r.now;derive();drawMap(D.role==='admin');adminPanel(D.role==='admin',true);if(ROUTE.pg==='seatmap')smLive()}}catch(e){}}
+    try{const r=await api('seats',EVK);if(D&&r&&r.seats){D.seats=r.seats;D.now=r.now;lastSeatCheck=r.now;derive();drawMap(SE());adminPanel(SE(),true);if(ROUTE.pg==='seatmap')smLive()}}catch(e){}}
   fastPoll()},FAST)}
 
 // ---- tooltip ----
@@ -396,13 +413,13 @@ function evStatus(k,now){const e=EVENTS[k];if(Date.parse(e.show)<now)return ['pa
 function quick(k,d){const e=EVENTS[k],ss=e.salesStart?Date.parse(e.salesStart):0;
   const OK=d.orders.filter(o=>o.ok&&!/ยกเลิก|หมดเวลา|cancel/i.test(o.st||'')),comp=new Set();OK.filter(o=>o.paid<=0).forEach(o=>o.seats.forEach(s=>comp.add(s)));
   const sold=d.seats.filter(([id,s])=>s===2&&!comp.has(id)).length,paidO=OK.filter(o=>o.paid>0&&Date.parse(o.t)>=ss),vp=d.vip.filter(v=>v.st==='จ่ายแล้ว'&&v.total>0);
-  return {sold,cap:d.seats.length,m:money(paidO,vp)}}
+  return {sold,cap:d.seats.length,m:money(paidO,vp,d.other)}}
 function renderHome(){$('evname').textContent='All events';$('evsub').textContent='Choose an event to see its dashboard';hdr();
   const now=ALL[Object.keys(ALL)[0]]?Date.parse(ALL[Object.keys(ALL)[0]].now):Date.now(),ks=Object.keys(EVENTS).sort((a,b)=>{const pa=Date.parse(EVENTS[a].show)<now,pb=Date.parse(EVENTS[b].show)<now;return pa!==pb?(pa?1:-1):(pa?Date.parse(EVENTS[b].show)-Date.parse(EVENTS[a].show):Date.parse(EVENTS[a].show)-Date.parse(EVENTS[b].show))});
   $('evs').innerHTML=ks.map(k=>{const e=EVENTS[k],[c,lab]=evStatus(k,now),q=ALL[k]?quick(k,ALL[k]):null,dl=Math.ceil((Date.parse(e.show)-now)/864e5);
    return '<a class="evc" href="#/'+k+'/overview"><div class="po"><div class="ph">'+esc(e.en)+'</div>'+(e.poster?'<img alt="" src="'+esc(e.poster)+'" onerror="this.remove()">':'')+'<span class="badge '+c+'">'+lab+'</span></div><div class="bd"><h3>'+esc(e.en)+'</h3><div class="m">'+esc(e.subEn)+'</div>'+(dl>0?'<div class="m" style="color:var(--acc)">'+dl+' days to go</div>':'')+
     '<div class="st">'+(q?'<div><b>'+q.sold+'</b><small style="color:var(--ink2)"> / '+q.cap+'</small><span>seats sold</span></div><div><b>'+B(q.m.net)+'</b><span>after deductions (est.)</span></div><div style="margin-left:auto;text-align:right"><b>'+Math.round(q.sold/q.cap*100)+'%</b><span>sold</span></div>':'<div class="m">Loading…</div>')+'</div></div></a>'}).join('')}
-function hdr(){const admin=ME&&ME.role==='admin';$('role').textContent=(admin?'Admin':'View only')+' · '+(ME?ME.email:'');$('role').className='pill'+(admin?' adm':'');
+function hdr(){const admin=ME&&ME.role==='admin';$('role').textContent=(OWN()?'Owner':admin?'Admin':'View only')+' · '+(ME?ME.email:'');$('hteam').hidden=!(OWN()&&!ROUTE.ev);$('haudit').hidden=!(can('audit')&&!ROUTE.ev);$('role').className='pill'+(admin?' adm':'');
   const d=ROUTE.ev?D:ALL[Object.keys(ALL)[0]];if(d)$('upd').textContent='Updated '+tfmt(d.now)+' · every 60 s'}
 
 // ---- derive ----
@@ -418,14 +435,14 @@ function derive(){const st={},bk={};D.seats.forEach(([id,s,b])=>{st[id]=s;bk[id]
   // every baht received, online + VIP paid, as [date, amount, seats, net]
   const inc=paidO.map(o=>[o.t,o.paid,o.seats.length,netOf(o)]).concat(vipPaidL.map(v=>[v.upd||v.t,v.total,v.seats.length,v.total/(1+VAT)]));
   const cnt=k=>seats.filter(s=>kind[s.id]===k).length;
-  M={st,bk,O,s2o,V,s2v,kind,paidO,compO,online,vipPaid,vipPaidL,vipCollect,pendO,unpaid:vipCollect+pendAmt,inc,cnt,ee:new Date(D.earlyEnd),cap:seats.length,mon:money(paidO,vipPaidL)}}
+  M={st,bk,O,s2o,V,s2v,kind,paidO,compO,online,vipPaid,vipPaidL,vipCollect,pendO,unpaid:vipCollect+pendAmt,inc,cnt,ee:new Date(D.earlyEnd),cap:seats.length,mon:money(paidO,vipPaidL,D.other)}}
 
 // ---- render ----
-function render(){if(!D||!ROUTE.ev)return;derive();const admin=D.role==='admin';document.body.classList.toggle('adm-on',admin);
+function render(){if(!D||!ROUTE.ev)return;derive();const admin=SE();document.body.classList.toggle('adm-on',admin);
   $('evname').textContent=EV.en;const dl=Math.ceil((new Date(EV.show)-new Date(D.now))/864e5);
   $('evsub').textContent=EV.subEn+' · '+(dl>0?dl+' days to show':dl===0?'show day':'past event');hdr();
   const P=ROUTE.pg;
-  if(P==='overview'){overview(admin)}else if(P==='seatmap'){drawMap(admin);adminPanel(admin,true);smLive()}
+  if(P==='overview'){overview(admin)}else if(P==='seatmap'){drawMap(SE());adminPanel(SE(),true);smLive()}
   else if(P==='trends')trends();else if(P==='analytics')analytics(admin);else if(P==='orders')ordersPage(admin);else if(P==='checkin')checkin();
   else if(P==='pixel')pixel();else if(P==='promo')promo();else if(P==='refunds')soon('refsoon');else if(P==='details')soon('detsoon')}
 function overview(admin){const today=dkey(D.now),yest=dkey(new Date(new Date(D.now).getTime()-864e5));
@@ -437,12 +454,12 @@ function overview(admin){const today=dkey(D.now),yest=dkey(new Date(new Date(D.n
   const rc=rate(/CARD/),rq=rate(/PROMPT|QR/),rl=[rc&&'cards '+rc,rq&&'PromptPay '+rq].filter(Boolean).join(', ')||'cards 3.5%, PromptPay 0.27%';
   const cell=(l,v,h)=>'<div class="dc"><span>'+l+'</span><b>'+v+'</b>'+(h?'<small>'+h+'</small>':'')+'</div>';
   $('kpis').innerHTML='<div class="kpi hero"><div class="l">'+(real?'Total revenue after deductions':'Estimated total revenue after deductions')+'</div><div class="v">'+B(m.net-MPFEE)+'</div>'+
-   '<div class="ded2">'+cell('Gross sales',B(m.g),'what customers paid')+cell('Before VAT',B(m.g-m.vat))+cell('VAT 7%','−'+B(m.vat))+cell('Beam Checkout Fee','−'+B(m.fee),'('+rl+')'+(real?'':' · some estimated'))+cell('Not paid yet',B(M.unpaid))+cell('Max Production fees','−'+B(MPFEE))+'</div>'+
-   (EV.noteEn?'<div class="d" style="color:var(--acc)">'+esc(EV.noteEn)+'</div>':'')+'<div class="bar"><i style="width:'+Math.min(100,m.net/potential*100)+'%"></i></div></div>'+
+   '<div class="ded2">'+cell('Gross sales',B(m.g),D.other?'this system '+B(m.own)+' + '+esc(D.other.label)+' '+B(m.og)+(OWN()?' · <a href="#" id="oedit" style="color:var(--acc)">edit</a>':''):'what customers paid'+(OWN()?' · <a href="#" id="oedit" style="color:var(--acc)">+ other channel</a>':''))+cell('Before VAT',B(m.g-m.vat))+cell('VAT 7%','−'+B(m.vat))+cell('Beam Checkout Fee','−'+B(m.fee),'('+rl+')'+(real?'':' · some estimated'))+(m.of?cell(esc(String(D.other.label||'Other channel').replace(/\s*\(.*\)\s*/,''))+' fee','−'+B(m.of),'incl. VAT'):'')+cell('Not paid yet',B(M.unpaid))+cell('Max Production fees','−'+B(MPFEE))+'</div>'+
+   (EV.noteEn&&!D.other?'<div class="d" style="color:var(--acc)">'+esc(EV.noteEn)+'</div>':'')+'<div class="bar"><i style="width:'+Math.min(100,m.net/potential*100)+'%"></i></div></div>'+
    '<div class="kpi"><div class="l">Today (incl. VAT)</div><div class="v">'+B(day(today,1))+'</div><div class="d">Yesterday '+B(day(yest,1))+' · '+day(today,2)+' seats today</div></div>'+
    '<div class="kpi"><div class="l">Comps + VIP</div><div class="v">'+(comp+vipv)+'</div><div class="d">Free '+comp+' · paying VIP '+vipv+'</div></div>'+
    '<div class="kpi"><div class="l">Seats left</div><div class="v">'+M.cnt('k0')+'</div><div class="d">Held '+M.cnt('k3')+' · paying now '+M.cnt('k1')+'</div></div>';
-  drawMap(admin);daily($('dseg').querySelector('.on').dataset.m);zones();eb($('eb'),$('ebhint'));holds(admin);recent(admin);log(admin);adminPanel(admin,true)}
+  if($('oedit'))$('oedit').onclick=e=>{e.preventDefault();editOther()};drawMap(SE());daily($('dseg').querySelector('.on').dataset.m);zones();eb($('eb'),$('ebhint'));holds(can('vip'));recent(admin);log(can('audit'));adminPanel(SE(),true)}
 function ring(){const cap=M.cap,sold=M.cnt('k2'),cv=M.cnt('kc')+M.cnt('kv'),p=sold/cap,R=88,C=2*Math.PI*R,a1=C*p,a2=C*cv/cap,left=M.cnt('k0');
   $('ring').innerHTML='<div class="l" style="font-size:12.5px;color:var(--ink2);align-self:flex-start">Sales target · sell out</div><svg viewBox="0 0 220 220"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe7a0"/><stop offset=".55" stop-color="#e2b54e"/><stop offset="1" stop-color="#b8862a"/></linearGradient><filter id="rgl"><feGaussianBlur stdDeviation="3"/></filter></defs>'+
    '<circle cx="110" cy="110" r="'+R+'" fill="none" stroke="#1f2a4a" stroke-width="18"/>'+
@@ -466,7 +483,7 @@ $('map').addEventListener('mousemove',e=>{const g=e.target.closest('.seat');if(!
   else if(k==='k3'&&M.bk[s.id])h+='<br><span class="m">'+esc(M.bk[s.id])+'</span>';
   tip(e,h)});
 $('map').addEventListener('mouseleave',untip);
-$('map').addEventListener('click',e=>{if(dragged||!D||D.role!=='admin')return;const g=e.target.closest('.seat');if(!g)return;const id=g.dataset.id,k=M.kind[id];if(!['k0','k3','kc','kv'].includes(k)||(k==='kc'&&M.st[id]===2))return;
+$('map').addEventListener('click',e=>{if(dragged||!D||!SE())return;const g=e.target.closest('.seat');if(!g)return;const id=g.dataset.id,k=M.kind[id];if(!['k0','k3','kc','kv'].includes(k)||(k==='kc'&&M.st[id]===2))return;
   SEL.has(id)?SEL.delete(id):SEL.add(id);g.classList.toggle('sel',SEL.has(id));LOST=[];adminPanel(true,true);fastPoll()});
 function daily(m){const W=560,H=210,Lm=52,R=8,T=14,Bm=26;const now=new Date(D.now).getTime(),tk=dkey(D.now);let days=[];
   if(EV.salesStart){const s0=new Date(EV.salesStart).getTime()+12*36e5;for(let i=0;;i++){const d=dkey(new Date(s0+i*864e5));days.push(d);if(i>=6&&d>=tk)break;if(i>400)break}if(days.length>21)days=days.slice(-21)}
@@ -560,7 +577,7 @@ function oRows(){const q=$('oq').value.trim().toLowerCase(),f=$('ost').value;
   return D.orders.filter(o=>{if(f&&ost(o)!==f)return false;if(!q)return true;return [o.id,o.name,o.email,o.tel,o.code,o.seats.join(' '),o.seats.map(seatName).join(' '),rng(o.seats)].join(' ').toLowerCase().includes(q)}).sort((x,y)=>new Date(y.t)-new Date(x.t))}
 const cpB=id=>'<button class="cp" data-cp="'+esc(id)+'" title="Copy order number" aria-label="Copy order number">⧉</button>';
 function oDetail(o){return '<dl><dt>Seats</dt><dd>'+esc(rng(o.seats))+' ('+o.seats.length+')</dd><dt>Full price</dt><dd>'+B(o.full)+'</dd>'+(o.code?'<dt>Discount code</dt><dd>'+esc(o.code)+(o.disc?' · −'+B(o.disc):'')+'</dd>':'')+'<dt>Paid</dt><dd>'+B(o.paid)+(o.paid>0?' · after VAT &amp; fee est. '+B(netOf(o)):'')+'</dd><dt>Payment</dt><dd>'+esc(o.pm||o.pay||'—')+(o.fee!=null?' · Beam fee '+B(o.fee)+' (real)':'')+'</dd><dt>Source</dt><dd>'+esc(srcName(o.src))+'</dd>'+(o.inv?'<dt>Tax invoice</dt><dd>'+esc(o.inv)+'</dd>':'')+(o.at?'<dt>Confirmed</dt><dd>'+dfmt(o.at,{year:'numeric'})+' '+tfmt(o.at)+'</dd>':'')+'<dt>Sheet status</dt><dd>'+esc(o.st||'—')+'</dd></dl>'}
-function ordersPage(admin){const a=oRows(),PS=50,pages=Math.max(1,Math.ceil(a.length/PS));OPG=Math.min(OPG,pages-1);const pg=a.slice(OPG*PS,OPG*PS+PS);
+function ordersPage(admin){$('oexp').hidden=!can('export');const a=oRows(),PS=50,pages=Math.max(1,Math.ceil(a.length/PS));OPG=Math.min(OPG,pages-1);const pg=a.slice(OPG*PS,OPG*PS+PS);
   $('oq').placeholder=admin?'Search order no., name, e-mail, phone or seat':'Search order no., name or seat';
   const paid=a.filter(o=>ost(o)==='paid');$('ocnt').textContent=a.length+' orders · '+paid.reduce((s,o)=>s+o.seats.length,0)+' paid seats · '+B(paid.reduce((s,o)=>s+o.paid,0));
   const who=o=>'<div class="who">'+esc(o.name)+(o.email||o.tel?'<small>'+esc([o.email,o.tel].filter(Boolean).join(' · '))+'</small>':'')+'</div>';
@@ -570,8 +587,8 @@ function ordersPage(admin){const a=oRows(),PS=50,pages=Math.max(1,Math.ceil(a.le
   $('opg').innerHTML=pages>1?'<button id="opp" '+(OPG?'':'disabled')+'>‹ Newer</button><span>Page '+(OPG+1)+' of '+pages+'</span><button id="opn" '+(OPG<pages-1?'':'disabled')+'>Older ›</button>':'';
   if($('opp')){$('opp').onclick=()=>{OPG--;ordersPage(admin)};$('opn').onclick=()=>{OPG++;ordersPage(admin)}}}
 $('pg-orders').addEventListener('click',e=>{const c=e.target.closest('.cp');if(c){e.stopPropagation();navigator.clipboard&&navigator.clipboard.writeText(c.dataset.cp);c.textContent='✓';setTimeout(()=>c.textContent='⧉',1200);return}
-  const r=e.target.closest('tr.or');if(r){OPEN.has(r.dataset.o)?OPEN.delete(r.dataset.o):OPEN.add(r.dataset.o);ordersPage(D.role==='admin')}});
-$('oq').oninput=$('ost').onchange=()=>{OPG=0;if(D)ordersPage(D.role==='admin')};
+  const r=e.target.closest('tr.or');if(r){OPEN.has(r.dataset.o)?OPEN.delete(r.dataset.o):OPEN.add(r.dataset.o);ordersPage(SE())}});
+$('oq').oninput=$('ost').onchange=()=>{OPG=0;if(D)ordersPage(SE())};
 $('oexp').onclick=()=>{if(!D)return;const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',H=['Order no.','Date','Time','Name','E-mail','Phone','Seats','Qty','Full price','Discount code','Discount','Paid','Status','Payment','Source','Tax invoice'];
   const rows=oRows().map(o=>[o.id,dkey(o.t),tfmt(o.t),o.name,o.email||'',o.tel||'',o.seats.map(seatName).join(' '),o.seats.length,o.full,o.code,o.disc,o.paid,OSTN[ost(o)],o.pm||o.pay,srcName(o.src),o.inv||'']);
   const csv='\ufeff'+[H].concat(rows).map(r=>r.map(q).join(',')).join('\r\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=EVK+'-orders-'+dkey(D.now)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
@@ -612,15 +629,15 @@ function adminPanel(admin,keep){const p=$('adm');p.hidden=!admin;if(!admin)retur
    (LOST.length?'<div class="msg warn">Just taken by a customer, removed from your selection: '+esc(rng(LOST))+'</div>':'')+
    '<div class="row"><input id="ag" placeholder="Group, e.g. Somtow Guests, Sponsor" maxlength="80"><input id="an" placeholder="Guest name" maxlength="120"></div>'+
    '<div class="row"><select id="as">'+VST.slice(0,3).map(v=>'<option value="'+v[0]+'">'+v[1]+'</option>').join('')+'</select><input id="ap" type="number" min="0" step="50" placeholder="Price per seat (THB)"><input id="ano" placeholder="Note" maxlength="500" style="flex:2"></div>'+
-   '<div class="row"><button class="g" id="bvip" '+(free.length&&free.length===ids.length?'':'disabled')+'>Save VIP / comp</button><button class="p" id="bhold" '+(free.length&&free.length===ids.length?'':'disabled')+'>Hold seats</button><button id="brel" '+(held.length&&held.length===ids.length?'':'disabled')+'>Release to sale</button></div>'+
+   '<div class="row">'+(can('vip')?'<button class="g" id="bvip" '+(free.length&&free.length===ids.length?'':'disabled')+'>Save VIP / comp</button>':'')+(can('seats')?'<button class="p" id="bhold" '+(free.length&&free.length===ids.length?'':'disabled')+'>Hold seats</button><button id="brel" '+(held.length&&held.length===ids.length?'':'disabled')+'>Release to sale</button>':'')+'</div>'+
    (admMsg?'<div class="msg'+(admErr?' err':'')+'">'+esc(admMsg)+'</div>':'')+
    (ROUTE.pg==='seatmap'?'<div class="hint" style="margin:8px 0 0">Seats are checked live every '+FAST/1000+' s while you select. When you save, each seat is saved on its own: free ones are held and any a customer took meanwhile are listed, never lost silently.</div>':'');
   $('ag').value=vals.g;$('an').value=vals.n;$('as').value=vals.s;$('ap').value=vals.p;$('ano').value=vals.no;
   const fixP=()=>{const f=$('as').value===VST[0][0];$('ap').disabled=f;if(f)$('ap').value=''};$('as').onchange=fixP;fixP();
   if($('aclr'))$('aclr').onclick=()=>{SEL.clear();LOST=[];admMsg='';drawMap(true);adminPanel(true,true)};
-  $('bvip').onclick=()=>act('vip',{seats:ids,group:$('ag').value,guest:$('an').value,st:$('as').value,price:Number($('ap').value)||0,note:$('ano').value});
-  $('bhold').onclick=()=>act('hold',{seats:ids,note:$('ano').value||$('an').value});
-  $('brel').onclick=()=>{if(confirm('Release '+ids.length+' seats back to online sale?'))act('release',{seats:ids,note:$('ano').value})}}
+  if($('bvip'))$('bvip').onclick=()=>act('vip',{seats:ids,group:$('ag').value,guest:$('an').value,st:$('as').value,price:Number($('ap').value)||0,note:$('ano').value});
+  if($('bhold'))$('bhold').onclick=()=>act('hold',{seats:ids,note:$('ano').value||$('an').value});
+  if($('brel'))$('brel').onclick=()=>{if(confirm('Release '+ids.length+' seats back to online sale?'))act('release',{seats:ids,note:$('ano').value})}}
 async function act(op,p){if(busy)return;if(op==='vip'&&!String(p.guest).trim()){admMsg='Please enter the guest name';admErr=true;return adminPanel(true,true)}
   busy=true;LOST=[];admMsg='Saving…';admErr=false;adminPanel(true,true);document.querySelectorAll('#adm button').forEach(b=>b.disabled=true);
   try{const r=await api(op,EVK,p)||{};const ok=r.seats||p.seats||[],bad=r.failed||[];
@@ -629,6 +646,36 @@ async function act(op,p){if(busy)return;if(op==='vip'&&!String(p.guest).trim()){
 function editVip(id){const v=D.vip.find(x=>x.id===id);if(!v)return;$('vdt').textContent='Edit '+(v.guest||id);$('vg').value=v.group;$('vn').value=v.guest;$('vs').value=v.st;$('vp').value=v.price||'';$('vno').value=v.note;
   const fx=()=>{const f=$('vs').value===VST[0][0];$('vp').disabled=f;if(f)$('vp').value=''};$('vs').onchange=fx;fx();
   $('vdlg').onclose=()=>{if($('vdlg').returnValue==='ok')act('vipUpdate',{id,group:$('vg').value,guest:$('vn').value,st:$('vs').value,price:Number($('vp').value)||0,note:$('vno').value})};$('vdlg').returnValue='';$('vdlg').showModal()}
+function editOther(){const o=D.other||{};$('olab').value=o.label||'Ticketmelon (phase 1)';$('ogross').value=o.gross||'';$('ofee').value=o.fee||'';$('onote').value=o.note||'';
+  $('odlg').onclose=async()=>{if($('odlg').returnValue!=='ok')return;try{D.other=await api('otherRev',EVK,{label:$('olab').value,gross:Number($('ogross').value)||0,fee:Number($('ofee').value)||0,note:$('onote').value});render()}catch(e){alert(errText(e.message))}};$('odlg').returnValue='';$('odlg').showModal()}
+// ---- Team & permissions (owners) ----
+const RN={seats:['Hold seats','hold / release'],vip:['VIP & comps','record guests'],contacts:['Contacts','buyer e-mail, phone'],export:['Export','download lists'],audit:['Audit log','see all changes'],prices:['Prices','part 2'],promo:['Promo codes','part 2'],refunds:['Refunds','part 2'],page:['Page text','part 2: swap text & poster'],layout:['Theme & layout','owners only']};
+const ADMIN_DEF=['seats','vip','contacts','export','audit'];let TEAM=null;
+async function teamPage(){$('evname').textContent='Team & permissions';$('evsub').textContent='Who can sign in, and what each person may do';hdr();
+  if(!OWN()){$('ttab').innerHTML='<tr><td class="empty">Only owners can change people’s rights.</td></tr>';return}
+  try{TEAM=await api('users')}catch(e){$('ttab').innerHTML='<tr><td class="empty">'+esc(errText(e.message))+'</td></tr>';return}drawTeam()}
+function drawTeam(){const R=TEAM.rights;
+  $('ttab').innerHTML='<tr><th>Person</th><th>Role</th>'+R.map(r=>'<th class="rt">'+RN[r][0]+'<small>'+RN[r][1]+'</small></th>').join('')+'<th></th></tr>'+TEAM.users.map(u=>{const own=u.role==='owner';
+   return '<tr data-e="'+esc(u.email)+'"><td><b>'+esc(u.name||u.email.split('@')[0])+'</b><br><small style="color:var(--mute)">'+esc(u.email)+'</small></td><td>'+(own?'<span class="pill adm">Owner</span>':'<select class="tr"><option value="viewer"'+(u.role==='viewer'?' selected':'')+'>View only</option><option value="admin"'+(u.role==='admin'?' selected':'')+'>Admin</option></select>')+'</td>'+
+    R.map(r=>'<td><input type="checkbox" data-r="'+r+'"'+(own||u.rights.includes(r)?' checked':'')+(own||r==='layout'?' disabled':'')+'></td>').join('')+'<td style="white-space:nowrap">'+(own?'':'<button class="vedit ts">Save</button> <button class="vedit td">Remove</button>')+'</td></tr>'}).join('');
+  $('ttab').querySelectorAll('tr[data-e]').forEach(tr=>{const e=tr.dataset.e,sel=tr.querySelector('select.tr');if(!sel)return;
+   sel.onchange=()=>{if(sel.value==='admin'&&![...tr.querySelectorAll('input:checked')].length)tr.querySelectorAll('input[data-r]').forEach(c=>c.checked=ADMIN_DEF.includes(c.dataset.r))};
+   tr.querySelector('.ts').onclick=()=>teamSave({email:e,name:(TEAM.users.find(u=>u.email===e)||{}).name,role:sel.value,rights:[...tr.querySelectorAll('input[data-r]:checked')].map(c=>c.dataset.r)});
+   tr.querySelector('.td').onclick=async()=>{if(!confirm('Remove '+e+'? They will not be able to sign in.'))return;try{TEAM=await api('userDel',{email:e});tmsg('Removed '+e);drawTeam()}catch(x){tmsg(errText(x.message),1)}}})}
+const tmsg=(m,err)=>{$('tmsg').textContent=m;$('tmsg').style.color=err?'#f3b4ae':'#f0d38c'};
+async function teamSave(p){try{TEAM=await api('userSave',p);tmsg('Saved '+p.email);drawTeam()}catch(x){tmsg(x.message==='bademail'?'Please check the e-mail address':x.message==='owner'?'Owners are changed in the script settings only':errText(x.message),1)}}
+$('tadd').onclick=()=>{const r=$('trole').value;teamSave({email:$('tmail').value.trim(),name:$('tname').value.trim(),role:r,rights:r==='admin'?ADMIN_DEF:[]}).then(()=>{$('tmail').value='';$('tname').value=''})};
+// ---- Audit log ----
+let AUD=[];
+async function auditPage(){$('evname').textContent='Audit log';$('evsub').textContent='Every sign-in, seat change, guest record and rights change, newest first';hdr();
+  try{AUD=await api('audit')}catch(e){$('atab').innerHTML='<tr><td class="empty">'+esc(errText(e.message))+'</td></tr>';return}
+  const who=[...new Set(AUD.map(r=>r[1]))].sort(),evs=[...new Set(AUD.map(r=>r[3]).filter(Boolean))].sort();
+  $('awho').innerHTML='<option value="">Everyone</option>'+who.map(w=>'<option>'+esc(w)+'</option>').join('');$('aev').innerHTML='<option value="">All events</option>'+evs.map(k=>'<option value="'+esc(k)+'">'+esc(EVENTS[k]?EVENTS[k].en:k)+'</option>').join('');drawAudit()}
+function aRows(){const q=$('aq').value.trim().toLowerCase(),w=$('awho').value,ev=$('aev').value;return AUD.filter(r=>(!w||r[1]===w)&&(!ev||r[3]===ev)&&(!q||r.join(' ').toLowerCase().includes(q)))}
+function drawAudit(){const a=aRows();$('acnt').textContent=a.length+' entries';$('aexp').hidden=!can('export');
+  $('atab').innerHTML=a.length?'<tr><th>Time</th><th>Who</th><th>Action</th><th>Event</th><th>Seats / user</th><th>Details</th></tr>'+a.slice(0,800).map(r=>'<tr><td style="white-space:nowrap">'+dfmt(r[0],{year:'numeric'})+' '+tfmt(r[0])+'</td><td>'+esc(r[1].split('@')[0])+'</td><td>'+esc(r[2])+'</td><td>'+esc(EVENTS[r[3]]?EVENTS[r[3]].en:r[3])+'</td><td>'+esc(r[4])+'</td><td style="max-width:420px;word-break:break-word">'+esc(r[5])+'</td></tr>').join(''):'<tr><td class="empty">Nothing yet</td></tr>'}
+$('aq').oninput=$('awho').onchange=$('aev').onchange=()=>drawAudit();
+$('aexp').onclick=()=>{const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',csv='\ufeff'+[['Time','Who','Action','Event','Seats / user','Details']].concat(aRows()).map(r=>r.map(q).join(',')).join('\r\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='audit-log.csv';a.click()};
 window.addEventListener('load',initG);
 
 // ---- zoom, pan, find ----
@@ -642,15 +689,15 @@ let ds=null;sc.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.
 window.addEventListener('pointermove',e=>{if(!ds)return;const dx=e.clientX-ds.x,dy=e.clientY-ds.y;if(!dragged&&Math.abs(dx)+Math.abs(dy)>5){dragged=true;sc.classList.add('drag');untip()}if(dragged){sc.scrollLeft=ds.l-dx;sc.scrollTop=ds.t-dy}});
 window.addEventListener('pointerup',()=>{if(!ds)return;ds=null;sc.classList.remove('drag');setTimeout(()=>dragged=false,0)});
 function findSeat(q,pick){q=String(q||'').toUpperCase().replace(/BANYAN/g,'').replace(/\s+/g,'');HIT.clear();
-  if(!q){if(D)drawMap(D.role==='admin');return}
-  let room=0;const m=q.match(/^(II|I|1|2)?([A-Z])(\d{1,2})$/);if(!m){$('maphint').textContent='Seat '+q+' not found';if(D)drawMap(D.role==='admin');return}
+  if(!q){if(D)drawMap(SE());return}
+  let room=0;const m=q.match(/^(II|I|1|2)?([A-Z])(\d{1,2})$/);if(!m){$('maphint').textContent='Seat '+q+' not found';if(D)drawMap(SE());return}
   if(m[1])room=(m[1]==='II'||m[1]==='2')?2:1;
   const hits=seats.filter(s=>s.row===m[2]&&String(s.n)===m[3]&&(!room||s.r===room));
-  hits.forEach(s=>HIT.add(s.id));if(D)drawMap(D.role==='admin');
+  hits.forEach(s=>HIT.add(s.id));if(D)drawMap(SE());
   if(!hits.length){$('maphint').textContent='Seat '+q+' not found';return}
   $('maphint').textContent='Found '+hits.length+': '+hits.map(s=>(s.r===1?'Banyan I ':'Banyan II ')+s.row+s.n).join(', ');
   if(ZM<2)setZoom(2.2);const g=$('s'+hits[0].id).getBoundingClientRect(),r=sc.getBoundingClientRect();sc.scrollLeft+=g.left+g.width/2-r.left-r.width/2;sc.scrollTop+=g.top+g.height/2-r.top-r.height/2;
-  if(pick&&D&&D.role==='admin'){hits.forEach(s=>{const k=M.kind[s.id];if(['k0','k3','kv'].includes(k)||(k==='kc'&&M.st[s.id]===3))SEL.add(s.id)});drawMap(true);adminPanel(true,true)}}
+  if(pick&&D&&SE()){hits.forEach(s=>{const k=M.kind[s.id];if(['k0','k3','kv'].includes(k)||(k==='kc'&&M.st[s.id]===3))SEL.add(s.id)});drawMap(true);adminPanel(true,true)}}
 $('sq').addEventListener('input',()=>findSeat($('sq').value,false));
 $('sq').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();findSeat($('sq').value,true)}if(e.key==='Escape'){$('sq').value='';findSeat('')}});
 </script>
