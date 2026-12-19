@@ -17,14 +17,20 @@ Everything is in one block at the top of the script in `index.html`:
 Once the backend is connected, live prices come from the Apps Script `getConfig`
 (same as Vienna), so prices must also be set there.
 
+## How the map works
+The map opens on a zone overview: each zone is drawn as the shape of its seats (by colour,
+front and rear of Level 1 separately, Level 2, Level 3). Tap a zone to zoom in and pick seats;
+"Other zones" goes back.
+
 ## Seats: 1,612 for sale
 Level 1 = 1,092 · Level 2 = 198 · Level 3 = 322. Not for sale: row N sides,
 AA, AB, Level 2 VIP/AC right side. Seat id = level + row + seat, e.g. `1A13`, `2VIP5`, `3AJ20`.
 `seats.csv` lists every seat with its zone, ready to paste into the event sheet's Seats tab.
 
 ## To open sales (later)
-1. Copy the Vienna booking Google Sheet + Apps Script for Fidelio; fill the Seats tab from `seats.csv`
-   (check the column order matches the Vienna Seats tab); set zone prices in the script.
+1. Sheet created: https://docs.google.com/spreadsheets/d/1_0WIpckN-pQesCuOxTfCfrFR0kPmraOqF13wygbV9Dw
+   (Seats tab filled: id, level, row, seat, status, order, price zone). Copy the Vienna booking Apps Script
+   onto it and set zone prices in the script.
 2. Deploy the script and put its `/exec` URL in `const API=''` in `index.html`.
 3. Add `fidelio2027` to `EVENTS` in `dash/apps-script/Dashboard.gs` (sheet id) and in `dash/index.html`
    (with this seat map), so it shows in the dashboard.

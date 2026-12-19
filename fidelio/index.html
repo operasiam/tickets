@@ -199,6 +199,17 @@ h1#ev{color:#6b4f12!important}
 #map .lvn{font-size:15px;font-weight:800;letter-spacing:2px;fill:#8a671b}
 #map .blk{fill:var(--blk);opacity:.35}
 .seat text{fill:#fff}
+/* หน้าเลือกโซน */
+#map.ov .seat,#map.ov .rl{display:none}#map.ov .blk{opacity:.18}
+#map:not(.ov) #zov{display:none}
+#map .za{cursor:pointer;outline:none}#map .za>g{opacity:.92;transition:filter .15s}
+#map .za:hover>g,#map .za:focus-visible>g{filter:brightness(1.15) drop-shadow(0 0 6px #0006)}
+#map .za.full>g{opacity:.35}
+#map .zt,#map .zs{text-anchor:middle;fill:#fff;paint-order:stroke;stroke:#0007;stroke-width:3px;pointer-events:none;font-weight:800}
+#map .zt{font-size:22px}#map .zs{font-size:15px;font-weight:600}
+#map .seat.dim{opacity:.18;pointer-events:none}
+.zhead{margin:0 0 10px}.zhead button{min-height:44px;font-weight:700;background:var(--acc);border-color:var(--acc);color:#fbf4e2}.zhead strong{font-size:18px}
+#map .zt.zw{font-size:17px}#map .zs.zw{font-size:12.5px}#map .zt.zc{font-size:15px}
 </style>
 <!-- Meta Pixel: Opera Siam Tickets -->
 <script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','1147520791503390');fbq('track','PageView');
@@ -240,7 +251,7 @@ scan:'สแกนจ่ายด้วยแอปธนาคาร',order:'�
 price:'ราคาบัตร',disc:'Payment Gateway Discount',cancelbk:'ยกเลิกการจอง',paid:'ฉันโอนแล้ว',qrfail:'โหลด QR ไม่ได้ กรุณารีเฟรช',
 got:'ได้รับแจ้งการโอนแล้ว',gotmsg:'เจ้าหน้าที่จะตรวจยอด {a} กับบัญชีธนาคาร แล้วส่งบัตรพร้อมใบกำกับภาษีไปที่ {e} ภายใน 30 นาที',keep:'เก็บเลขคำสั่งซื้อ {o} ไว้ใช้อ้างอิง',ok:'ตกลง',
 sendfail:'ส่งข้อมูลไม่สำเร็จ ลองกดอีกครั้ง',expired:'หมดเวลาชำระเงิน',expmsg:'ที่นั่งถูกปล่อยคืนแล้ว ถ้าโอนเงินไปแล้ว กรุณาติดต่อเจ้าหน้าที่พร้อมเลขคำสั่งซื้อ {o}',
-mapfail:'โหลดผังไม่สำเร็จ กรุณารีเฟรชหน้า',step1:'เลือกโซน',step2:'เลือกที่นั่ง',back:'← เลือกโซนอื่น',paymethod:'วิธีชำระเงิน',pmqr:'สแกนจ่ายด้วยแอปธนาคารไหนก็ได้',soon:'ช่องทางอื่นจะเปิดให้บริการเร็ว ๆ นี้',left:'เหลือ {n} ที่',tapzone:'แตะโซนที่ต้องการ',zoomhint:'กดปุ่ม + เพื่อขยายผังที่นั่ง แล้วใช้นิ้วเลื่อนดูได้ · กด − เพื่อย่อ',cfgfail:'โหลดข้อมูลไม่สำเร็จ กรุณารีเฟรชหน้า',code:'โค้ดส่วนลด (ถ้ามี)',apply:'ใช้โค้ด',codeok:'ใช้โค้ด {c} แล้ว ลด {p}% (−฿{d})',codedisc:'ส่วนลดโค้ด {c}'},
+mapfail:'โหลดผังไม่สำเร็จ กรุณารีเฟรชหน้า',step1:'เลือกโซน',step2:'แตะโซนที่ต้องการ แล้วเลือกที่นั่ง',back:'← เลือกโซนอื่น',paymethod:'วิธีชำระเงิน',pmqr:'สแกนจ่ายด้วยแอปธนาคารไหนก็ได้',soon:'ช่องทางอื่นจะเปิดให้บริการเร็ว ๆ นี้',left:'เหลือ {n} ที่',tapzone:'แตะโซนที่ต้องการ',zoomhint:'กดปุ่ม + เพื่อขยายผังที่นั่ง แล้วใช้นิ้วเลื่อนดูได้ · กด − เพื่อย่อ',cfgfail:'โหลดข้อมูลไม่สำเร็จ กรุณารีเฟรชหน้า',code:'โค้ดส่วนลด (ถ้ามี)',apply:'ใช้โค้ด',codeok:'ใช้โค้ด {c} แล้ว ลด {p}% (−฿{d})',codedisc:'ส่วนลดโค้ด {c}'},
 en:{sub:'Choose your seats, then pay online by credit/debit card, Thai QR PromptPay or e-Wallet',test:'Test mode',loading:'Loading seat map…',checkout:'Checkout',none:'No seats selected (max {n})',
 sel:'Your selection',held:'On Hold',sold:'Sold',stage:'STAGE',entry:'',blk:'Not for sale',
 buyer:'Your details',total:'Total',name:'Full name',email:'Email (for your tickets and abbreviated tax invoice)',email2:'Confirm email',phone:'Phone',
@@ -250,7 +261,7 @@ scan:'Scan to pay with your banking app',order:'Order',seats:'seat(s)',only:'Thi
 price:'Ticket price',disc:'Payment Gateway Discount',cancelbk:'Cancel booking',paid:'I have paid',qrfail:'QR failed to load, please refresh',
 got:'Payment notice received',gotmsg:'Our staff will check {a} against our bank account and email your tickets and tax invoice to {e} within 30 minutes.',keep:'Please keep your order number {o} for reference.',ok:'OK',
 sendfail:'Could not send, please try again',expired:'Payment time expired',expmsg:'Your seats have been released. If you already paid, please contact us with order number {o}.',
-mapfail:'Could not load the seat map, please refresh',step1:'Choose a zone',step2:'Pick your seats',back:'← Other zones',paymethod:'Payment method',pmqr:'Scan with any Thai banking app',soon:'More payment options coming soon',left:'{n} seats left',tapzone:'Tap a zone',zoomhint:'Tap + to enlarge the seat map, then swipe to look around · Tap − to zoom out',cfgfail:'Could not load, please refresh',code:'Discount code (optional)',apply:'Apply',codeok:'Code {c} applied: {p}% off (−฿{d})',codedisc:'Code {c}'}};
+mapfail:'Could not load the seat map, please refresh',step1:'Choose a zone',step2:'Tap a zone, then pick your seats',back:'← Other zones',paymethod:'Payment method',pmqr:'Scan with any Thai banking app',soon:'More payment options coming soon',left:'{n} seats left',tapzone:'Tap a zone',zoomhint:'Tap + to enlarge the seat map, then swipe to look around · Tap − to zoom out',cfgfail:'Could not load, please refresh',code:'Discount code (optional)',apply:'Apply',codeok:'Code {c} applied: {p}% off (−฿{d})',codedisc:'Code {c}'}};
 const t=(k,p)=>{const f=l=>{let s=T[l][k]||k;if(p)for(const x in p)s=s.split('{'+x+'}').join(p[x]);return s};const a=f('en'),b=f('th');return a===b?a:a+((a+b).length>40?'\n':' / ')+b};
 /* =====================================================================
    FIDELIO · ราคา โซน และส่วนลด (ฉบับร่าง) · แก้ตรงนี้ที่เดียว
@@ -382,11 +393,30 @@ for(const s of Object.values(seats))h+='<g class="seat" id="s'+s.id+'" transform
 const svg=$('map');svg.innerHTML=h;
 let ZM=1;const setZ=z=>{const sc=$('sc');const cx=(sc.scrollLeft+sc.clientWidth/2)/(sc.scrollWidth||1),cy=(sc.scrollTop+sc.clientHeight/2)/(sc.scrollHeight||1);ZM=Math.max(1,Math.min(4,z));svg.style.width=(ZM*100)+'%';sc.scrollLeft=cx*sc.scrollWidth-sc.clientWidth/2;sc.scrollTop=cy*sc.scrollHeight-sc.clientHeight/2;$('zout').disabled=ZM<=1;$('zin').disabled=ZM>=4};
 $('zin').onclick=()=>setZ(ZM+0.5);$('zout').onclick=()=>setZ(ZM-0.5);setZ(window.innerWidth<600?2:1);
-let LVZ=0;svg.setAttribute('viewBox',VB[0]);
-function setLv(z){LVZ=+z;svg.setAttribute('viewBox',VB[LVZ]);setZ(1);zones()}
-$('lvt').addEventListener('click',e=>{const b=e.target.closest('button[data-z]');if(b)setLv(b.dataset.z)});
-function zones(){if(!CF)return;const left={0:0,1:0,2:0,3:0};Object.values(seats).forEach(s=>{if(!s.st){left[s.z]++;left[0]++}});
-$('lvt').innerHTML=[0,1,2,3].map(z=>'<button type="button" role="tab" data-z="'+z+'" aria-selected="'+(LVZ===z)+'"'+(LVZ===z?' class="on"':'')+'>'+(z?esc(RN[z])+' · ชั้น '+z:'All · ทั้งหมด')+'<small>'+t('left',{n:left[z].toLocaleString()}).replace('\n',' · ')+'</small></button>').join('');
+/* หน้าเลือกโซน: ผังรวมแสดงเป็นรูปทรงของแต่ละโซน (ตามสีที่นั่ง) · กดโซนแล้วซูมเข้าไปเลือกที่นั่ง */
+const SEC=s=>s.z+'-'+(s.z===1?(/^[A-M]$/.test(s.r)?'f':'b'):'x')+'-'+s.p;
+const AREAS={};Object.values(seats).forEach(s=>{const k=SEC(s);(AREAS[k]=AREAS[k]||{k,z:s.z,p:s.p,ids:[]}).ids.push(s.id)});
+let AREA=null;
+(()=>{let h='<g id="zov">';Object.values(AREAS).forEach(A=>{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,sx=0,sy=0;h+='<g class="za" data-a="'+A.k+'" tabindex="0" role="button"><g fill="'+COL[A.p]+'">';
+  A.ids.forEach(id=>{const s=seats[id];x0=Math.min(x0,s.x);x1=Math.max(x1,s.x);y0=Math.min(y0,s.y);y1=Math.max(y1,s.y);sx+=s.x;sy+=s.y;h+='<rect x="-8.5" y="-10" width="17" height="20" transform="translate('+s.x.toFixed(1)+' '+s.y.toFixed(1)+') rotate('+s.a+')"/>'});
+  A.box=[x0,y0,x1,y1];h+='</g>';
+  const S=A.ids.map(i=>seats[i]),C=S.filter(s=>Math.abs(s.x-CX)<126),Lw=S.filter(s=>s.x<CX-126),Rw=S.filter(s=>s.x>CX+126),avg=(a,k)=>a.reduce((t,s)=>t+s[k],0)/a.length,L=[];
+  if(C.length>=40)L.push([CX,avg(C,'y'),0]);else if(Lw.length>=20){L.push([avg(Lw,'x'),avg(Lw,'y'),1]);if(Rw.length>=20)L.push([avg(Rw,'x'),avg(Rw,'y'),1])}else L.push([C.length?CX:avg(S,'x'),avg(C.length?C:S,'y'),2]);
+  L.forEach(([x,y,m])=>{h+=m===2?'<text class="zt zc" x="'+x.toFixed(1)+'" y="'+(y+5).toFixed(1)+'"></text>':'<text class="zt'+(m?' zw':'')+'" x="'+x.toFixed(1)+'" y="'+(y-6).toFixed(1)+'"></text><text class="zs'+(m?' zw':'')+'" x="'+x.toFixed(1)+'" y="'+(y+(m?12:16)).toFixed(1)+'"></text>'});h+='</g>'});
+svg.insertAdjacentHTML('beforeend',h+'</g>');svg.classList.add('ov')})();
+svg.setAttribute('viewBox',VB[0]);setZ(1);
+function openArea(k){const A=AREAS[k];if(!A)return;AREA=k;const [x0,y0,x1,y1]=A.box,p=45;let w=x1-x0+2*p,hh=y1-y0+2*p;const mw=Math.max(w,hh*1.3,420);const cx=(x0+x1)/2;
+  svg.setAttribute('viewBox',(cx-mw/2).toFixed(1)+' '+(y0-p).toFixed(1)+' '+mw.toFixed(1)+' '+hh.toFixed(1));svg.classList.remove('ov');
+  Object.values(seats).forEach(s=>$('s'+s.id).classList.toggle('dim',SEC(s)!==k));
+  $('zn').textContent=RN[A.z]+' · '+CF.zones[A.p].name+(showP()?' ฿'+CF.zones[A.p].price.toLocaleString():'');document.querySelector('.zhead').hidden=false;setZ(1);
+  setTimeout(()=>{try{$('mc').scrollIntoView({block:'start',behavior:'smooth'})}catch(e){}},30)}
+function closeArea(){AREA=null;svg.classList.add('ov');svg.setAttribute('viewBox',VB[0]);document.querySelector('.zhead').hidden=true;setZ(1);zones()}
+svg.addEventListener('click',e=>{const g=e.target.closest('.za');if(g&&CF)openArea(g.dataset.a)});
+svg.addEventListener('keydown',e=>{const g=e.target.closest('.za');if(g&&CF&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openArea(g.dataset.a)}});
+$('zb').onclick=closeArea;
+function zones(){if(!CF)return;Object.values(AREAS).forEach(A=>{const g=document.querySelector('.za[data-a="'+A.k+'"]');if(!g)return;const left=A.ids.filter(i=>!seats[i].st).length,Z=CF.zones[A.p];
+  const nm=Z.name+(showP()?' ฿'+Z.price.toLocaleString():''),lf=left?'เหลือ '+left+' ที่ · '+left+' left':'เต็ม · Sold out';g.querySelectorAll('.zt').forEach(t=>t.textContent=t.classList.contains('zc')?nm+' · '+(left?'เหลือ '+left:'เต็ม'):nm);g.querySelectorAll('.zs').forEach(t=>t.textContent=lf);g.classList.toggle('full',!left)});
+$('lvt').hidden=true;
 $('pr').innerHTML=showP()?ZORD.filter(z=>CF.zones[z]).map(z=>{const Z=CF.zones[z];return '<div class="pc"><i style="background:'+COL[z]+'"></i><span>'+esc(Z.name)+'</span><div class="pp">'+(Z.full>Z.price?'<span class="ebp"><em>EARLY BIRD</em>฿'+Z.price.toLocaleString()+'<small class="reg">ปกติ ฿'+Z.full.toLocaleString()+' / Regular ฿'+Z.full.toLocaleString()+'</small></span>':'<span class="ebp">฿'+Z.price.toLocaleString()+'</span>')+'</div></div>'}).join('')+(CF.closed?'<p class="pdraft">ราคาฉบับร่าง ยังไม่ประกาศ · Draft prices, not public</p>':''):'<p class="pdraft">ราคาบัตรจะประกาศเร็ว ๆ นี้ · Prices to be announced</p>'}
 
 
