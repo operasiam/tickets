@@ -264,7 +264,7 @@ tr.ox td{background:#0f1730;color:var(--ink2);font-size:13px}
 <div class="card"><div class="tb"><h2 style="margin:0">Scan log</h2><input type="search" id="ciq" placeholder="Search seat, name or order" autocomplete="off" style="max-width:320px;margin-left:auto"></div><div class="hint">Each ticket the door scanner accepted, newest first. The scanner doesn't record which door or device yet.</div><div class="tw" style="max-height:600px;overflow:auto"><table id="citab"></table></div></div>
 </section>
 
-<section class="pg" id="pg-pixel"><div class="card" style="margin-bottom:14px"><h2>Sales by source</h2><div class="hint">From the ?src= tag in links and the Meta Pixel campaign tags · online paid orders</div><div id="src"></div></div>
+<section class="pg" id="pg-pixel"><div class="card" style="margin-bottom:14px"><h2>Sales by source</h2><div class="hint">From the ?src= tag in links (e.g. partner links like ?src=thaiger) and the Meta Pixel campaign tags · online paid orders · partners show from 0 before their first sale</div><div id="src"></div></div>
 <div class="card"><h2>Source detail</h2><div class="tw"><table id="srctab"></table></div></div></section>
 
 <section class="pg" id="pg-promo"><div class="card" style="margin-bottom:14px"><h2>Codes used so far</h2><div class="hint">Read from orders. Creating codes here comes in part 2.</div><div class="tw"><table id="codetab"></table></div></div><div class="soonbox" id="promosoon"></div></section>
@@ -331,7 +331,9 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const B=n=>'฿'+Math.round(n).toLocaleString('en-US');
 const B2=n=>'฿'+(Math.round(n*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-const SRCN={fb:'Facebook',ig:'Instagram',tt:'TikTok',line:'LINE',direct:'Direct',email:'Email',ad1:'Meta Ad 1',ad2:'Meta Ad 2','meta-earlybird':'Meta Ads · Early Bird'};
+const SRCN={fb:'Facebook',ig:'Instagram',tt:'TikTok',line:'LINE',direct:'Direct',email:'Email',ad1:'Meta Ad 1',ad2:'Meta Ad 2','meta-earlybird':'Meta Ads · Early Bird',thaiger:'The Thaiger'};
+// partner links per event: always listed on Sales by source, even at 0
+const PARTNERS={nyc2027:['thaiger']};
 const srcName=x=>{x=String(x||'').trim();if(!x||/^ตรง/.test(x))return 'Direct';const k=x.toLowerCase();if(SRCN[k])return SRCN[k];const m=k.match(/^([a-z]+?)(\d+)$/);if(m&&SRCN[m[1]])return SRCN[m[1]]+' '+m[2];return x};
 const VST=[['บัตรเชิญ (ฟรี)','Complimentary'],['จ่ายหน้างาน','Pay at door'],['จ่ายแล้ว','Paid'],['ยกเลิก','Cancelled']];
 const vst=s=>{const r=VST.find(v=>v[0]===s);return r?r[1]:s};
@@ -368,7 +370,7 @@ const IC={all:'<path d="M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z"/>',o
 const ic=k=>'<svg viewBox="0 0 24 24">'+IC[k]+'</svg>';
 function side(){const e='#/'+EVK+'/',a=(pg,lab,icon,cls,soon)=>'<a href="'+e+pg+'" class="'+(ROUTE.pg===pg?'on ':'')+(cls||'')+(soon?' soon':'')+'">'+(icon?ic(icon):'')+lab+(soon?'<small>part 2</small>':'')+'</a>';
   $('side').innerHTML='<div class="brand">OPERA SIAM</div><a href="#/">'+ic('all')+'All events</a><div class="sh">'+esc(EV.en)+'</div>'+a('overview','Overview','overview')+a('trends','Sales trends','trends')+a('analytics','Analytics','analytics')+a('orders','Orders','orders')+a('seatmap','Seat map','seatmap')+a('checkin','Check-in / scan logs','checkin')+
-   '<div class="sh">Marketing tools</div>'+a('promo','Promo codes','mkt','sub',1)+a('pixel','Meta Pixel','mkt','sub')+(OWN()||can('audit')?'<div class="sh">Admin</div>'+(OWN()?'<a href="#/team">'+ic('details')+'Team &amp; permissions</a>':'')+(can('audit')?'<a href="#/audit">'+ic('orders')+'Audit log</a>':''):'')+'<div class="sh">Coming next</div>'+a('refunds','Refunds','refunds','',1)+a('details','Event details & page','details','',1)}
+   '<div class="sh">Marketing tools</div>'+a('promo','Promo codes','mkt','sub',1)+a('pixel','Sales by source / Meta Pixel','mkt','sub')+(OWN()||can('audit')?'<div class="sh">Admin</div>'+(OWN()?'<a href="#/team">'+ic('details')+'Team &amp; permissions</a>':'')+(can('audit')?'<a href="#/audit">'+ic('orders')+'Audit log</a>':''):'')+'<div class="sh">Coming next</div>'+a('refunds','Refunds','refunds','',1)+a('details','Event details & page','details','',1)}
 function onRoute(){const r=parseHash();if(r.ev&&r.ev!==EVK){setEv(r.ev);SEL.clear();LOST=[];HIT.clear();admMsg='';D=ALL[r.ev]||null}ROUTE=r;
   document.body.classList.toggle('inev',!!r.ev);document.querySelectorAll('.pg').forEach(p=>p.classList.toggle('on',p.id==='pg-'+r.pg));
   const slot=r.pg==='seatmap'?'sm':'ov';$(slot+'-map').appendChild($('mapcard'));$(slot+'-adm').appendChild($('adm'));
@@ -570,7 +572,7 @@ function analytics(admin){const Z=EV.zones,P=M.paidO,card=(t,h,body,wide)=>'<div
   const cu=Object.values(by),rep=cu.filter(c=>c.n>1).sort((a,b)=>b.r-a.r);
   h+=card('Repeat buyers',cu.length+' different buyers · '+rep.length+' bought more than once'+(admin?'':' (matched by name)'),rep.length?'<div class="tw"><table><tr><th>Buyer</th><th class="r">Orders</th><th class="r">Seats</th><th class="r">Paid</th></tr>'+rep.slice(0,15).map(c=>'<tr><td>'+esc(c.name)+'</td><td class="r">'+c.n+'</td><td class="r">'+c.s+'</td><td class="r">'+B(c.r)+'</td></tr>').join('')+'</table></div>':'<div class="empty">Nobody has bought twice yet</div>');
   const sr={};P.forEach(o=>{const k=srcName(o.src);sr[k]=(sr[k]||0)+o.paid});
-  h+=card('Where buyers come from','Top sources · full report in <a href="#/'+EVK+'/pixel" style="color:var(--acc)">Marketing tools → Meta Pixel</a>',hb(Object.entries(sr).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,v])=>[k,v]),r=>B(r[1])));
+  h+=card('Where buyers come from','Top sources · full report in <a href="#/'+EVK+'/pixel" style="color:var(--acc)">Marketing tools → Sales by source</a>',hb(Object.entries(sr).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,v])=>[k,v]),r=>B(r[1])));
   h+=card('Website visits','','<div class="empty" style="padding:0">Page visits aren’t stored in our sheet. Meta Pixel already counts them (Events Manager → “Opera Siam Tickets”). We can bring visits → checkouts → paid into this page later if you want it.</div>');
   $('ana').innerHTML=h;if($('eb2'))eb($('eb2'))}
 
@@ -604,7 +606,7 @@ function checkin(){const X=D.tix||{valid:0,inn:0,last:'',scans:[]},pc=X.valid?Ma
 $('ciq').oninput=()=>{if(D)checkin()};
 
 // ---- Marketing tools ----
-function pixel(){const by={};M.paidO.forEach(o=>{const k=srcName(o.src);by[k]=by[k]||{r:0,s:0,o:0};by[k].r+=o.paid;by[k].s+=o.seats.length;by[k].o++});
+function pixel(){const by={};(PARTNERS[EVK]||[]).forEach(k=>{by[srcName(k)]={r:0,s:0,o:0}});M.paidO.forEach(o=>{const k=srcName(o.src);by[k]=by[k]||{r:0,s:0,o:0};by[k].r+=o.paid;by[k].s+=o.seats.length;by[k].o++});
   const a=Object.entries(by).sort((x,y)=>y[1].r-x[1].r);if(!a.length){$('src').innerHTML='<div class="empty">No orders yet</div>';$('srctab').innerHTML='';return}const mx=a[0][1].r||1;
   $('src').innerHTML=a.map(([k,v])=>'<div class="srcrow"><span>'+esc(k)+'</span><div class="b" style="width:'+(v.r/mx*100)+'%"></div><span class="n">'+B(v.r)+'</span></div>').join('');
   $('srctab').innerHTML='<tr><th>Source</th><th class="r">Orders</th><th class="r">Seats</th><th class="r">Revenue</th><th class="r">Share</th></tr>'+a.map(([k,v])=>'<tr><td>'+esc(k)+'</td><td class="r">'+v.o+'</td><td class="r">'+v.s+'</td><td class="r">'+B(v.r)+'</td><td class="r">'+Math.round(v.r/Math.max(1,M.online)*100)+'%</td></tr>').join('')}
