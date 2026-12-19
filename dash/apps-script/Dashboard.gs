@@ -36,6 +36,11 @@ var EVENTS = {
     sheet: '1_0WIpckN-pQesCuOxTfCfrFR0kPmraOqF13wygbV9Dw',
     earlyEnd: null,
     vipPrefix: 'FD27-VIP-'
+  },
+  jw2027: {
+    sheet: '1pZTGaItxxtV0FFym3Nn6DvQ2sAQBUCz0q1Us2zVwuc8',
+    earlyEnd: null,
+    vipPrefix: 'JW27-VIP-'
   }
 };
 
