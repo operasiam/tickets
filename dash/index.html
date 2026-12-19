@@ -367,12 +367,16 @@ const PAGEURL={nyc2027:'../vienna/',carols2026:'../carols/'},LIVEIDS={},CHK={};
 async function liveIds(k){if(k in LIVEIDS)return LIVEIDS[k];try{const t=await fetch(PAGEURL[k],{cache:'no-store'}).then(r=>r.text()),i=t.indexOf('const SEATS=[[');if(i<0)throw 0;
   LIVEIDS[k]=new Set(JSON.parse(t.slice(i+12,t.indexOf(']]',i)+2)).map(([r,row,n])=>r+row+n))}catch(e){LIVEIDS[k]=null}return LIVEIDS[k]}
 async function mapCheck(k,raw){onMap(k,[]);const map=ONMAP[k],sheet=new Set((raw||[]).map(x=>x[0]));
-  const off=(raw||[]).filter(x=>!map.has(x[0])),used=off.filter(x=>x[1]!==0),missing=[...map].filter(id=>!sheet.has(id));
+  const off=(raw||[]).filter(x=>!map.has(x[0])),
+    // a seat counts as already moved if a seat on the map is tagged "ย้ายจาก ..." naming it (L12–13) or its order id
+    mv=new Set(),mvo=new Set();(raw||[]).filter(x=>map.has(x[0])&&/ย้ายจาก/.test(x[2]||'')).forEach(x=>{const t=String(x[2]).split('ย้ายจาก')[1]||'';
+      (t.match(/CK26-\d+|NY27-\d+/g)||[]).forEach(o=>mvo.add(o));const re=/([A-Z])(\d+)(?:\s*[–-]\s*(\d+))?/g;let m;while((m=re.exec(t))){for(let n=+m[2];n<=+(m[3]||m[2])&&n<+m[2]+40;n++)mv.add(m[1]+n)}}),
+    used0=off.filter(x=>x[1]!==0),moved=used0.filter(x=>mv.has(String(x[0]).replace(/^\d/,''))||mvo.has(x[2])),used=used0.filter(x=>!moved.includes(x)),missing=[...map].filter(id=>!sheet.has(id));
   const live=await liveIds(k),plus=live?[...live].filter(id=>!map.has(id)):[],minus=live?[...map].filter(id=>!live.has(id)):[];
-  CHK[k]={off:off.length,used,missing,plus,minus};if(k===EVK&&ROUTE.ev)drawChk()}
-function drawChk(){const c=CHK[EVK],el=$('mapchk');if(!c||!ME||ME.role!=='admin'||!(c.off||c.missing.length||c.plus.length||c.minus.length)){el.hidden=true;return}
+  CHK[k]={off:off.length,used,moved,missing,plus,minus};if(k===EVK&&ROUTE.ev)drawChk()}
+function drawChk(){const c=CHK[EVK],el=$('mapchk');if(!c||!ME||ME.role!=='admin'||!(c.used.length||c.missing.length||c.plus.length||c.minus.length)){el.hidden=true;return}
   const sn=id=>String(id).replace(/^\d/,''),L=[],lst=a=>a.slice(0,12).map(sn).join(', ')+(a.length>12?' …':'');
-  if(c.off)L.push('<b>'+c.off+' seats in the Seats sheet are not on the seat map</b> and are not counted here.'+(c.used.length?' <b>'+c.used.length+' of them are still sold or held:</b> '+c.used.slice(0,16).map(x=>esc(sn(x[0]))+(x[2]?' ('+esc(x[2])+')':'')).join(', ')+(c.used.length>16?' …':'')+' · these tickets point to seats that no longer exist.':''));
+  if(c.off)L.push('<b>'+c.off+' seats in the Seats sheet are not on the seat map</b> and are not counted here.'+(c.moved.length?' '+c.moved.length+' of them were already moved to seats on the map (tag "ย้ายจาก"), fine.':'')+(c.used.length?' <b>'+c.used.length+' are still sold or held and not moved yet:</b> '+c.used.slice(0,16).map(x=>esc(sn(x[0]))+(x[2]?' ('+esc(x[2])+')':'')).join(', ')+(c.used.length>16?' …':'')+' · these tickets point to seats that no longer exist.':''));
   if(c.missing.length)L.push('<b>'+c.missing.length+' seats on the map are missing from the Seats sheet:</b> '+esc(lst(c.missing)));
   if(c.plus.length||c.minus.length)L.push('<b>This dashboard\'s map differs from the live sales page:</b> '+(c.plus.length?c.plus.length+' seats only on the sales page ('+esc(lst(c.plus))+')':'')+(c.plus.length&&c.minus.length?' · ':'')+(c.minus.length?c.minus.length+' only here ('+esc(lst(c.minus))+')':'')+'. Ask Claude to update the dashboard map.');
   el.innerHTML='⚠️ Seat check<br>'+L.join('<br>')+'<br><small>Checked automatically on every refresh · only admins see this</small>';el.hidden=false}
