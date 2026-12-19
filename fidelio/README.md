@@ -10,7 +10,8 @@ The page has `noindex` and is not linked from anywhere.
 ## Change prices, zones, discounts
 Everything is in one block at the top of the script in `index.html`:
 - `ZONES`: zone name, regular price, colour
-- `EARLY`: Early Bird % for all zones (0 = off), rounded to 10 baht
+- `EARLY`: Early Bird % for all zones (0 = off: zone labels show full price; on: full price struck through + Early Bird line), rounded to 10 baht
+- `EARLY_UNTIL`: Early Bird end date (after it, full price again)
 - `GROUP`: discount by number of seats in one booking, e.g. `[[5,30],[4,25]]`
 - `LAYOUT`: zone letter per seat (V/P/G/S/T, X = not for sale)
 

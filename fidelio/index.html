@@ -210,6 +210,7 @@ h1#ev{color:#6b4f12!important}
 #map .seat.dim,#map .rl[data-r],#map:not(.ov) .blk{display:none}
 .zhead{margin:0 0 10px}.zhead button{min-height:44px;font-weight:700;background:var(--acc);border-color:var(--acc);color:#fbf4e2}.zhead strong{font-size:18px}
 #map .zt.zw{font-size:17px}#map .zs.zw{font-size:12.5px}#map .zt.zc{font-size:15px}
+#map .zx{text-decoration:line-through;text-decoration-thickness:3px;opacity:.85}#map .ze{fill:#fff6c8;font-size:.82em}
 </style>
 <!-- Meta Pixel: Opera Siam Tickets -->
 <script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','1147520791503390');fbq('track','PageView');
@@ -276,7 +277,8 @@ const ZONES={
   G:{name:'Gold',     full:1500,color:'#e8900f'},
   S:{name:'Silver',   full:1000,color:'#2f86cf'},
   T:{name:'Standard', full:600, color:'#24a35a'}};
-const EARLY=20;                 // Early Bird 20% ทุกโซน (ร่าง)
+const EARLY=0;                  // Early Bird % ทุกโซน · 0 = ปิด (ป้ายโซนโชว์ราคาเต็ม) · เปิดเช่น 20 = ราคาเต็มขีดฆ่า + บรรทัดราคา Early Bird
+const EARLY_UNTIL='';           // วันหมด Early Bird เช่น '2027-01-31T23:59:59+07:00' · เลยวันนี้แล้วกลับเป็นราคาเต็มเอง · '' = ไม่กำหนด
 const GROUP=[[5,30],[4,25]];     // Family 5 ที่ขึ้นไป 30% · Family 4 ที่ 25% (ร่าง)
 const MAXSEATS=10;               // จองได้สูงสุดต่อครั้ง
 
@@ -342,7 +344,8 @@ const LAYOUT=[
 const ZORD=Object.keys(ZONES);
 const COL=Object.fromEntries(ZORD.map(k=>[k,ZONES[k].color]));
 const rnd10=v=>Math.round(v/10)*10;
-const DRAFT={max:MAXSEATS,bulk:GROUP,early:EARLY>0,zones:Object.fromEntries(ZORD.map(k=>[k,{name:ZONES[k].name,full:ZONES[k].full,price:rnd10(ZONES[k].full*(1-EARLY/100))}]))};
+const EBON=EARLY>0&&!(EARLY_UNTIL&&Date.now()>Date.parse(EARLY_UNTIL)),EBP=EBON?EARLY:0;
+const DRAFT={max:MAXSEATS,bulk:GROUP,early:EBON,zones:Object.fromEntries(ZORD.map(k=>[k,{name:ZONES[k].name,full:ZONES[k].full,price:rnd10(ZONES[k].full*(1-EBP/100))}]))};
 const PREVIEW=/[?&]preview\b/.test(location.search);
 const showP=()=>!!CF&&(!CF.closed||PREVIEW);
 let CF=null,sel=[],cur=null,timer=null,view=null,CODE=null,ADM=null;const seats={};
@@ -417,7 +420,7 @@ svg.setAttribute('viewBox',VB[0]);setZ(1);
 function openArea(k){const A=AREAS[k];if(!A)return;AREA=k;const [x0,y0,x1,y1]=A.box,p=45;let w=x1-x0+2*p,hh=y1-y0+2*p;const mw=Math.max(w,hh*1.3,420);const cx=(x0+x1)/2;
   svg.setAttribute('viewBox',(cx-mw/2).toFixed(1)+' '+(y0-p).toFixed(1)+' '+mw.toFixed(1)+' '+hh.toFixed(1));svg.classList.remove('ov');
   Object.values(seats).forEach(s=>$('s'+s.id).classList.toggle('dim',SEC(s)!==k));{const old=$('arl');if(old)old.remove();const by={};A.ids.forEach(i=>{const s=seats[i];(by[s.r]=by[s.r]||[]).push(s)});let t='<g id="arl">';
-  Object.values(by).forEach(L=>{L.sort((a,b)=>a.xo-b.xo);[[L[0],-1],[L[L.length-1],1]].forEach(([s,d])=>{const xo=s.xo+d*SP*1.3,th=xo/s.R,x=CX+s.R*Math.sin(th),y=s.cy+s.R*Math.cos(th);t+='<text class="rl" text-anchor="middle" transform="translate('+x.toFixed(1)+' '+(y+3.5).toFixed(1)+') rotate('+(-th*180/Math.PI).toFixed(1)+')">'+s.r+'</text>'})});
+  Object.values(by).forEach(L=>{L.sort((a,b)=>a.xo-b.xo);const runs=[];L.forEach(s=>{const r=runs[runs.length-1];if(r&&s.xo-r[1].xo<SP*1.3)r[1]=s;else runs.push([s,s])});const ends=[[runs[0][0],-1],[runs[runs.length-1][1],1]];runs.forEach(r=>{if(r[0].xo<SP*2&&r[1].xo>-SP*2){ends.push([r[0],-1],[r[1],1])}});const seen=new Set();ends.filter(([s,d])=>{const k=s.id+d;if(seen.has(k))return false;seen.add(k);return true}).forEach(([s,d])=>{const xo=s.xo+d*SP*1.3,th=xo/s.R,x=CX+s.R*Math.sin(th),y=s.cy+s.R*Math.cos(th);t+='<text class="rl" text-anchor="middle" transform="translate('+x.toFixed(1)+' '+(y+3.5).toFixed(1)+') rotate('+(-th*180/Math.PI).toFixed(1)+')">'+s.r+'</text>'})});
   svg.insertAdjacentHTML('beforeend',t+'</g>')}
   $('zn').textContent=RN[A.z]+' · '+CF.zones[A.p].name+(showP()?' ฿'+CF.zones[A.p].price.toLocaleString():'');document.querySelector('.zhead').hidden=false;setZ(1);
   setTimeout(()=>{try{$('mc').scrollIntoView({block:'start',behavior:'smooth'})}catch(e){}},30)}
@@ -426,7 +429,8 @@ svg.addEventListener('click',e=>{const g=e.target.closest('.za');if(g&&CF)openAr
 svg.addEventListener('keydown',e=>{const g=e.target.closest('.za');if(g&&CF&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openArea(g.dataset.a)}});
 $('zb').onclick=closeArea;
 function zones(){if(!CF)return;Object.values(AREAS).forEach(A=>{const g=document.querySelector('.za[data-a="'+A.k+'"]');if(!g)return;const left=A.ids.filter(i=>!seats[i].st).length,Z=CF.zones[A.p];
-  const nm=Z.name+(showP()?' ฿'+Z.price.toLocaleString():''),lf=left?'เหลือ '+left+' ที่ · '+left+' left':'เต็ม · Sold out';g.querySelectorAll('.zt').forEach(t=>t.textContent=nm+(left?'':' · เต็ม / Sold out'));g.classList.toggle('full',!left)});
+  const eb=showP()&&Z.full>Z.price,fp=showP()?' <tspan class="'+(eb?'zx':'')+'">฿'+Z.full.toLocaleString()+'</tspan>':'',so=left?'':' · เต็ม / Sold out';
+  g.querySelectorAll('.zt').forEach(t=>{const x=t.getAttribute('x');if(!t.dataset.y)t.dataset.y=t.getAttribute('y');t.setAttribute('y',eb&&!t.classList.contains('zc')?(+t.dataset.y-11).toFixed(1):t.dataset.y);t.innerHTML=t.classList.contains('zc')?esc(Z.name)+fp+(eb?' <tspan class="ze">EB ฿'+Z.price.toLocaleString()+'</tspan>':'')+so:esc(Z.name)+fp+so+(eb?'<tspan class="ze" x="'+x+'" dy="1.15em">Early Bird ฿'+Z.price.toLocaleString()+'</tspan>':'')});g.classList.toggle('full',!left)});
 $('lvt').hidden=true;
 $('pr').innerHTML=showP()?ZORD.filter(z=>CF.zones[z]).map(z=>{const Z=CF.zones[z];return '<div class="pc"><i style="background:'+COL[z]+'"></i><span>'+esc(Z.name)+'</span><div class="pp">'+(Z.full>Z.price?'<span class="ebp"><em>EARLY BIRD</em>฿'+Z.price.toLocaleString()+'<small class="reg">ปกติ ฿'+Z.full.toLocaleString()+' / Regular ฿'+Z.full.toLocaleString()+'</small></span>':'<span class="ebp">฿'+Z.price.toLocaleString()+'</span>')+'</div></div>'}).join('')+(CF.closed?'<p class="pdraft">ราคาฉบับร่าง ยังไม่ประกาศ · Draft prices, not public</p>':''):'<p class="pdraft">ราคาบัตรจะประกาศเร็ว ๆ นี้ · Prices to be announced</p>'}
 
