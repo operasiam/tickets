@@ -150,6 +150,7 @@ h1 .back{font-size:14px;font-weight:500;color:var(--ink2);text-decoration:none;m
 .evc:hover{border-color:#3a4a72;transform:translateY(-2px)}
 .evc .po{aspect-ratio:16/9;background:linear-gradient(140deg,#2a3a70,#141d3a);position:relative;overflow:hidden}
 .evc .po img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.evc .po.has{aspect-ratio:auto}.evc .po.has img{position:relative;inset:auto;height:auto}
 .evc .po .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;color:#e9d9a8;text-align:center;padding:20px}
 .evc .bd{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
 .evc h3{margin:0;font-size:17px}
@@ -332,7 +333,7 @@ carols2026:{
   zones:{1:{en:'Seat',full:1200,eb:1200,c:'var(--zB)'}}
 },
 fidelio2027:{
-  en:'Fidelio',subEn:'Thu 4 Mar 2027 · time TBA · Main Hall, Thailand Cultural Centre',draft:true,
+  en:'Fidelio',poster:'../og/fidelio-poster.jpg',subEn:'Thu 4 Mar 2027 · 7:00 PM · Main Hall, Thailand Cultural Centre',draft:true,
   show:'2027-03-04T19:00:00+07:00',sheetName:'จองบัตร Fidelio 2027 (4 มี.ค. 2027 · TCC)',noEB:true,vb:'62.9 30 914.1 1339.8',
   noteEn:'Not on sale yet · draft prices (same as fidelio/index.html)',zorder:['V','P','G','S','T'],
   zones:{V:{en:'VIP',full:4000,eb:4000,c:'#c9a227'},P:{en:'Premium',full:2000,eb:2000,c:'#e0514a'},G:{en:'Gold',full:1500,eb:1500,c:'#ef9a1a'},S:{en:'Silver',full:1000,eb:1000,c:'#3a97de'},T:{en:'Standard',full:600,eb:600,c:'#2fb56a'}}
@@ -472,7 +473,7 @@ function quick(k,d){const e=EVENTS[k],ss=e.salesStart?Date.parse(e.salesStart):0
 function renderHome(){$('evname').textContent='All events';$('evsub').textContent='Choose an event to see its dashboard';hdr();
   const now=ALL[Object.keys(ALL)[0]]?Date.parse(ALL[Object.keys(ALL)[0]].now):Date.now(),ks=Object.keys(EVENTS).sort((a,b)=>{const pa=Date.parse(EVENTS[a].show)<now,pb=Date.parse(EVENTS[b].show)<now;return pa!==pb?(pa?1:-1):(pa?Date.parse(EVENTS[b].show)-Date.parse(EVENTS[a].show):Date.parse(EVENTS[a].show)-Date.parse(EVENTS[b].show))});
   $('evs').innerHTML=ks.map(k=>{const e=EVENTS[k],[c,lab]=evStatus(k,now),q=ALL[k]?quick(k,ALL[k]):null,dl=Math.ceil((Date.parse(e.show)-now)/864e5);
-   return '<a class="evc" href="#/'+k+'/overview"><div class="po"><div class="ph">'+esc(e.en)+'</div>'+(e.poster?'<img alt="" src="'+esc(e.poster)+'" onerror="this.remove()">':'')+'<span class="badge '+c+'">'+lab+'</span></div><div class="bd"><h3>'+esc(e.en)+'</h3><div class="m">'+esc(e.subEn)+'</div>'+(dl>0?'<div class="m" style="color:var(--acc)">'+dl+' days to go</div>':'')+
+   return '<a class="evc" href="#/'+k+'/overview"><div class="po'+(e.poster?' has':'')+'"><div class="ph">'+esc(e.en)+'</div>'+(e.poster?'<img alt="" src="'+esc(e.poster)+'" onerror="this.parentNode.classList.remove(\'has\');this.remove()">':'')+'<span class="badge '+c+'">'+lab+'</span></div><div class="bd"><h3>'+esc(e.en)+'</h3><div class="m">'+esc(e.subEn)+'</div>'+(dl>0?'<div class="m" style="color:var(--acc)">'+dl+' days to go</div>':'')+
     '<div class="st">'+(q?'<div><b>'+q.sold+'</b><small style="color:var(--ink2)"> / '+q.cap+'</small><span>seats sold</span></div><div><b>'+B(q.m.net)+'</b><span>after deductions (est.)</span></div><div style="margin-left:auto;text-align:right"><b>'+Math.round(q.sold/q.cap*100)+'%</b><span>sold</span></div>':'<div class="m">Loading…</div>')+'</div></div></a>'}).join('')}
 function hdr(){const admin=ME&&ME.role==='admin';$('role').textContent=(OWN()?'Owner':admin?'Admin':'View only')+' · '+(ME?ME.email:'');$('hhome').hidden=!ROUTE.ev&&ROUTE.pg==='home';const su=ROUTE.ev&&PAGEURL[ROUTE.ev];$('hsale').hidden=!su;if(su)$('hsale').href=new URL(su,location.href).href;$('hteam').hidden=!(OWN()&&!ROUTE.ev);$('haudit').hidden=!(can('audit')&&!ROUTE.ev);$('role').className='pill'+(admin?' adm':'');
   const d=ROUTE.ev?D:ALL[Object.keys(ALL)[0]];if(d)$('upd').textContent='Updated '+tfmt(d.now)+' · every 60 s'}
