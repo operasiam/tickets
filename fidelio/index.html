@@ -200,14 +200,14 @@ h1#ev{color:#6b4f12!important}
 #map .blk{fill:var(--blk);opacity:.35}
 .seat text{fill:#fff}
 /* หน้าเลือกโซน */
-#map.ov .seat,#map.ov .rl{display:none}#map.ov .blk{opacity:.18}
+#map.ov .seat,#map.ov .rl{display:none}#map.ov .blk{display:none}
 #map:not(.ov) #zov{display:none}
 #map .za{cursor:pointer;outline:none}#map .za>g{opacity:.92;transition:filter .15s}
 #map .za:hover>g,#map .za:focus-visible>g{filter:brightness(1.15) drop-shadow(0 0 6px #0006)}
 #map .za.full>g{opacity:.35}
 #map .zt,#map .zs{text-anchor:middle;fill:#fff;paint-order:stroke;stroke:#0007;stroke-width:3px;pointer-events:none;font-weight:800}
 #map .zt{font-size:22px}#map .zs{font-size:15px;font-weight:600}
-#map .seat.dim{opacity:.18;pointer-events:none}
+#map .seat.dim,#map .rl.dim,#map:not(.ov) .blk{display:none}
 .zhead{margin:0 0 10px}.zhead button{min-height:44px;font-weight:700;background:var(--acc);border-color:var(--acc);color:#fbf4e2}.zhead strong{font-size:18px}
 #map .zt.zw{font-size:17px}#map .zs.zw{font-size:12.5px}#map .zt.zc{font-size:15px}
 </style>
@@ -359,8 +359,8 @@ function build(lv,top){const A=ARC[lv.z],W=lv.w,tot=(W.L+W.C+W.R+2*GAP)*SP,off={
     segs.forEach(([b,a,e,tier])=>{for(let n=a;n<=e;n++){const xo=off[b]+COLS[sty][b](n)*SP+SP/2-tot/2;lo=Math.min(lo,xo);hi=Math.max(hi,xo);const [x,y,ang]=pos(xo,R);
       minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
       if(tier==='X'){rows+='<rect class="blk" x="-5.5" y="-5.5" width="11" height="11" rx="2" transform="translate('+f(x)+' '+f(y)+') rotate('+f(ang)+')"/>';continue}
-      S.push({id:lv.z+row+n,z:lv.z,r:row,n,x,y,a:+ang.toFixed(1),p:tier,st:0})}});
-    [lo-SP*1.3,hi+SP*1.3].forEach(xo=>{const [x,y,ang]=pos(xo,R);rows+='<text class="rl" text-anchor="middle" transform="translate('+f(x)+' '+f(y+3.5)+') rotate('+f(ang)+')">'+row+'</text>'});
+      S.push({id:lv.z+row+n,z:lv.z,r:row,n,x,y,a:+ang.toFixed(1),p:tier,st:0,R,xo,cy})}});
+    [lo-SP*1.3,hi+SP*1.3].forEach(xo=>{const [x,y,ang]=pos(xo,R);rows+='<text class="rl" data-r="'+lv.z+row+'" text-anchor="middle" transform="translate('+f(x)+' '+f(y+3.5)+') rotate('+f(ang)+')">'+row+'</text>'});
     R+=RH;if(lv.aisle===row){const [x,y]=pos(0,R+A.aisleGap/2-RH/2);rows+='<text class="rl" x="'+f(x)+'" y="'+f(y+3)+'" text-anchor="middle" font-size="9" letter-spacing="3">AISLE · ทางเดิน</text>';R+=A.aisleGap}});
   return {rows,S,minX,maxX,minY,maxY}}
 const ST=150;g+='<path d="M'+f(CX-330)+' 40 H'+f(CX+330)+' L'+f(CX+250)+' '+(ST-40)+' Q'+CX+' '+(ST+10)+' '+f(CX-250)+' '+(ST-40)+'Z" fill="#8a671b"/><text x="'+CX+'" y="'+(ST-62)+'" text-anchor="middle" font-size="24" font-weight="800" letter-spacing="8" fill="#fbf4e2">STAGE · เวที</text>';
@@ -397,17 +397,26 @@ $('zin').onclick=()=>setZ(ZM+0.5);$('zout').onclick=()=>setZ(ZM-0.5);setZ(window
 const SEC=s=>s.z+'-'+(s.z===1?(/^[A-M]$/.test(s.r)?'f':'b'):'x')+'-'+s.p;
 const AREAS={};Object.values(seats).forEach(s=>{const k=SEC(s);(AREAS[k]=AREAS[k]||{k,z:s.z,p:s.p,ids:[]}).ids.push(s.id)});
 let AREA=null;
-(()=>{let h='<g id="zov">';Object.values(AREAS).forEach(A=>{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,sx=0,sy=0;h+='<g class="za" data-a="'+A.k+'" tabindex="0" role="button"><g fill="'+COL[A.p]+'">';
-  A.ids.forEach(id=>{const s=seats[id];x0=Math.min(x0,s.x);x1=Math.max(x1,s.x);y0=Math.min(y0,s.y);y1=Math.max(y1,s.y);sx+=s.x;sy+=s.y;h+='<rect x="-8.5" y="-10" width="17" height="20" transform="translate('+s.x.toFixed(1)+' '+s.y.toFixed(1)+') rotate('+s.a+')"/>'});
+(()=>{let h='<g id="zov">';const P=(xo,r,cy)=>(CX+r*Math.sin(xo/r)).toFixed(1)+' '+(cy+r*Math.cos(xo/r)).toFixed(1);
+function shape(S){// รวมที่นั่งเป็นก้อน: แถวละช่วงต่อเนื่อง แล้วต่อช่วงที่ซ้อนกันในแถวถัดไป → วาดขอบเรียบ
+  const byR={};S.forEach(s=>{(byR[s.R]=byR[s.R]||[]).push(s)});const runs=[];
+  Object.keys(byR).map(Number).sort((a,b)=>a-b).forEach(R=>{const L=byR[R].sort((a,b)=>a.xo-b.xo);let cur=null;L.forEach(s=>{if(cur&&s.xo-cur.b<SP*1.3)cur.b=s.xo;else{cur={R,a:s.xo,b:s.xo,cy:s.cy};runs.push(cur)}})});
+  const used=new Set(),comps=[];runs.forEach((r0,i)=>{if(used.has(i))return;const c=[r0];used.add(i);let last=r0;
+    for(;;){let nx=-1;runs.forEach((r,j)=>{if(nx<0&&!used.has(j)&&r.R>last.R&&r.R-last.R<RH*2.2&&r.a<=last.b+SP&&r.b>=last.a-SP)nx=j});if(nx<0)break;used.add(nx);last=runs[nx];c.push(last)}comps.push(c)});
+  return comps.map(c=>{const cy=c[0].cy,f=c[0],l=c[c.length-1],hw=SP/2+1,hr=RH/2+1,pts=[],arc=(r,x1,x2)=>{const n=Math.max(2,Math.ceil(Math.abs(x2-x1)/20));for(let k=0;k<=n;k++)pts.push(P(x1+(x2-x1)*k/n,r,cy))};
+    arc(f.R-hr,f.a-hw,f.b+hw);c.forEach(r=>pts.push(P(r.b+hw,r.R,cy)));arc(l.R+hr,l.b+hw,l.a-hw);c.slice().reverse().forEach(r=>pts.push(P(r.a-hw,r.R,cy)));
+    return 'M'+pts.join(' L')+'Z'}).join('')}
+Object.values(AREAS).forEach(A=>{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;const S0=A.ids.map(i=>seats[i]);S0.forEach(s=>{x0=Math.min(x0,s.x);x1=Math.max(x1,s.x);y0=Math.min(y0,s.y);y1=Math.max(y1,s.y)});
+  h+='<g class="za" data-a="'+A.k+'" tabindex="0" role="button"><g><path d="'+shape(S0)+'" fill="'+COL[A.p]+'" stroke="'+COL[A.p]+'" stroke-width="5" stroke-linejoin="round"/>';
   A.box=[x0,y0,x1,y1];h+='</g>';
   const S=A.ids.map(i=>seats[i]),C=S.filter(s=>Math.abs(s.x-CX)<126),Lw=S.filter(s=>s.x<CX-126),Rw=S.filter(s=>s.x>CX+126),avg=(a,k)=>a.reduce((t,s)=>t+s[k],0)/a.length,L=[];
   if(C.length>=40)L.push([CX,avg(C,'y'),0]);else if(Lw.length>=20){L.push([avg(Lw,'x'),avg(Lw,'y'),1]);if(Rw.length>=20)L.push([avg(Rw,'x'),avg(Rw,'y'),1])}else L.push([C.length?CX:avg(S,'x'),avg(C.length?C:S,'y'),2]);
-  L.forEach(([x,y,m])=>{h+=m===2?'<text class="zt zc" x="'+x.toFixed(1)+'" y="'+(y+5).toFixed(1)+'"></text>':'<text class="zt'+(m?' zw':'')+'" x="'+x.toFixed(1)+'" y="'+(y-6).toFixed(1)+'"></text><text class="zs'+(m?' zw':'')+'" x="'+x.toFixed(1)+'" y="'+(y+(m?12:16)).toFixed(1)+'"></text>'});h+='</g>'});
+  L.forEach(([x,y,m])=>{h+=m===2?'<text class="zt zc" x="'+x.toFixed(1)+'" y="'+(y+5).toFixed(1)+'"></text>':'<text class="zt'+(m?' zw':'')+'" x="'+x.toFixed(1)+'" y="'+(y+7).toFixed(1)+'"></text>'});h+='</g>'});
 svg.insertAdjacentHTML('beforeend',h+'</g>');svg.classList.add('ov')})();
 svg.setAttribute('viewBox',VB[0]);setZ(1);
 function openArea(k){const A=AREAS[k];if(!A)return;AREA=k;const [x0,y0,x1,y1]=A.box,p=45;let w=x1-x0+2*p,hh=y1-y0+2*p;const mw=Math.max(w,hh*1.3,420);const cx=(x0+x1)/2;
   svg.setAttribute('viewBox',(cx-mw/2).toFixed(1)+' '+(y0-p).toFixed(1)+' '+mw.toFixed(1)+' '+hh.toFixed(1));svg.classList.remove('ov');
-  Object.values(seats).forEach(s=>$('s'+s.id).classList.toggle('dim',SEC(s)!==k));
+  Object.values(seats).forEach(s=>$('s'+s.id).classList.toggle('dim',SEC(s)!==k));const RS=new Set(A.ids.map(i=>seats[i].z+seats[i].r));svg.querySelectorAll('.rl[data-r]').forEach(t=>t.classList.toggle('dim',!RS.has(t.dataset.r)));
   $('zn').textContent=RN[A.z]+' · '+CF.zones[A.p].name+(showP()?' ฿'+CF.zones[A.p].price.toLocaleString():'');document.querySelector('.zhead').hidden=false;setZ(1);
   setTimeout(()=>{try{$('mc').scrollIntoView({block:'start',behavior:'smooth'})}catch(e){}},30)}
 function closeArea(){AREA=null;svg.classList.add('ov');svg.setAttribute('viewBox',VB[0]);document.querySelector('.zhead').hidden=true;setZ(1);zones()}
@@ -415,7 +424,7 @@ svg.addEventListener('click',e=>{const g=e.target.closest('.za');if(g&&CF)openAr
 svg.addEventListener('keydown',e=>{const g=e.target.closest('.za');if(g&&CF&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openArea(g.dataset.a)}});
 $('zb').onclick=closeArea;
 function zones(){if(!CF)return;Object.values(AREAS).forEach(A=>{const g=document.querySelector('.za[data-a="'+A.k+'"]');if(!g)return;const left=A.ids.filter(i=>!seats[i].st).length,Z=CF.zones[A.p];
-  const nm=Z.name+(showP()?' ฿'+Z.price.toLocaleString():''),lf=left?'เหลือ '+left+' ที่ · '+left+' left':'เต็ม · Sold out';g.querySelectorAll('.zt').forEach(t=>t.textContent=t.classList.contains('zc')?nm+' · '+(left?'เหลือ '+left:'เต็ม'):nm);g.querySelectorAll('.zs').forEach(t=>t.textContent=lf);g.classList.toggle('full',!left)});
+  const nm=Z.name+(showP()?' ฿'+Z.price.toLocaleString():''),lf=left?'เหลือ '+left+' ที่ · '+left+' left':'เต็ม · Sold out';g.querySelectorAll('.zt').forEach(t=>t.textContent=nm+(left?'':' · เต็ม / Sold out'));g.classList.toggle('full',!left)});
 $('lvt').hidden=true;
 $('pr').innerHTML=showP()?ZORD.filter(z=>CF.zones[z]).map(z=>{const Z=CF.zones[z];return '<div class="pc"><i style="background:'+COL[z]+'"></i><span>'+esc(Z.name)+'</span><div class="pp">'+(Z.full>Z.price?'<span class="ebp"><em>EARLY BIRD</em>฿'+Z.price.toLocaleString()+'<small class="reg">ปกติ ฿'+Z.full.toLocaleString()+' / Regular ฿'+Z.full.toLocaleString()+'</small></span>':'<span class="ebp">฿'+Z.price.toLocaleString()+'</span>')+'</div></div>'}).join('')+(CF.closed?'<p class="pdraft">ราคาฉบับร่าง ยังไม่ประกาศ · Draft prices, not public</p>':''):'<p class="pdraft">ราคาบัตรจะประกาศเร็ว ๆ นี้ · Prices to be announced</p>'}
 
