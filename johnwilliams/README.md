@@ -1,0 +1,37 @@
+# Infinite Worlds: The Music of John Williams · Siam Sinfonietta · Sun 21 March 2027, 6:00 PM · TCC Main Hall
+
+Sales page: `johnwilliams/index.html`, built from `fidelio/index.html` (same hall, same seat map code, same booking API).
+Black / starfield theme with yellow text so it is never confused with Fidelio (light gold).
+
+**Status: not on sale.** `API` is empty: the page shows the seat map with a "not on sale yet" banner and the
+checkout button is disabled. Prices are hidden; open `/johnwilliams/?preview` to see the draft prices. `noindex`.
+
+## Zones and prices
+Zones follow Nath's black John Williams TCC price map (concert of 21 March 2026), seat for seat:
+
+| Zone | Seats | Where | Draft price |
+|---|---|---|---|
+| Super VIP | 45 | L1 centre N–P | 3,000 |
+| Premium | 75 | L1 centre A–B and K–M | 2,000 |
+| Gold | 397 | L1 side blocks A–D, centre C–J, rear inner sides O–R, centre Q–S; L2 VIP/AC left + AD–AF centre | 1,500 |
+| Silver | 305 | L1 side blocks E–M, rear inner sides S–T, centre T | 1,200 |
+| Standard | 790 | L1 outer sides and U–Z, L2 sides, all of L3 | 800 |
+
+Draft prices are last year's (gross 1,878,500); **not final**, Nath will set them. Change them in the one block at the
+top of the script (`ZONES`, `EARLY`, `EARLY_UNTIL`, `GROUP`, `LAYOUT`), and in `dash/index.html` (`jw2027.zones`).
+
+## Files
+- `seats.csv`: 1,612 seats with zones (same seat ids as Fidelio: level + row + seat, e.g. `1A13`, `2VIP5`).
+- `../og/johnwilliams.jpg` share image (1200×630), `../og/johnwilliams-poster.jpg` dashboard card,
+  `../og/johnwilliams-stars.jpg` header background. Taken from the Ticketmelon poster with the Ticketmelon logo cut off.
+  The poster says "Saturday"; 21 March 2027 is a **Sunday** (the page says Sunday).
+
+## Booking sheet
+https://docs.google.com/spreadsheets/d/1pZTGaItxxtV0FFym3Nn6DvQ2sAQBUCz0q1Us2zVwuc8
+(copy of the Fidelio sheet; Seats tab zones set to the John Williams map).
+
+## To open sales (needs Nath)
+1. Copy the Vienna booking Apps Script onto the sheet, set zone prices, deploy, put the `/exec` URL in `const API=''`.
+2. Paste `dash/apps-script/Dashboard.gs` into the "Opera Siam Dashboard" Apps Script and deploy a new version
+   (adds `jw2027`), so the dashboard can read the sheet.
+3. Remove `noindex` when ready.
