@@ -285,18 +285,18 @@ sendfail:'Could not send, please try again',expired:'Payment time expired',expms
 mapfail:'Could not load the seat map, please refresh',step1:'Choose a zone',step2:'Tap a zone, then pick your seats',back:'← Other zones',paymethod:'Payment method',pmqr:'Scan with any Thai banking app',soon:'More payment options coming soon',left:'{n} seats left',tapzone:'Tap a zone',zoomhint:'Tap + to enlarge the seat map, then swipe to look around · Tap − to zoom out',cfgfail:'Could not load, please refresh',code:'Discount code (optional)',apply:'Apply',codeok:'Code {c} applied: {p}% off (−฿{d})',codedisc:'Code {c}'}};
 const t=(k,p)=>{const f=l=>{let s=T[l][k]||k;if(p)for(const x in p)s=s.split('{'+x+'}').join(p[x]);return s};const a=f('en'),b=f('th');return a===b?a:a+((a+b).length>40?'\n':' / ')+b};
 /* =====================================================================
-   INFINITE WORLDS (JOHN WILLIAMS) · ราคา โซน และส่วนลด (ฉบับร่าง = ราคาผังดำปี 2026 รอคุณนาถกำหนดใหม่) · แก้ตรงนี้ที่เดียว
+   INFINITE WORLDS (JOHN WILLIAMS) · ราคา โซน และส่วนลด (ราคาที่คุณนาถเลือก 19 ธ.ค. 2026) · แก้ตรงนี้ที่เดียว
    - ZONES: ชื่อโซนและราคาปกติ (บาท) · id ต้องตรงกับตัวอักษรในผัง LAYOUT ด้านล่าง
    - EARLY: ส่วนลด Early Bird เป็น % ทุกโซน (0 = ไม่มี) ราคาปัดเป็นหลักสิบ
    - GROUP: ส่วนลดตามจำนวนที่นั่งในการจองครั้งเดียว [จำนวนขั้นต่ำ, %] เรียงจากมากไปน้อย ([] = ไม่มี)
    ใช้ตอนยังไม่ต่อหลังบ้าน (API ว่าง) · เมื่อต่อแล้ว ราคาจริงมาจาก getConfig ของ Apps Script
    ===================================================================== */
 const ZONES={
-  V:{name:'Super VIP',full:3000,color:'#c9a227'},
-  P:{name:'Premium',  full:2000,color:'#e0514a'},
-  G:{name:'Gold',     full:1500,color:'#ef9a1a'},
-  S:{name:'Silver',   full:1200,color:'#3a97de'},
-  T:{name:'Standard', full:800, color:'#2fb56a'}};
+  V:{name:'Super VIP',full:4900,color:'#c9a227'},
+  P:{name:'Premium',  full:2900,color:'#e0514a'},
+  G:{name:'Gold',     full:1900,color:'#ef9a1a'},
+  S:{name:'Silver',   full:1500,color:'#3a97de'},
+  T:{name:'Standard', full:900, color:'#2fb56a'}};
 const EARLY=0;                  // Early Bird % ทุกโซน · 0 = ปิด (ป้ายโซนโชว์ราคาเต็ม) · เปิดเช่น 20 = ราคาเต็มขีดฆ่า + บรรทัดราคา Early Bird
 const EARLY_UNTIL='';           // วันหมด Early Bird เช่น '2027-01-31T23:59:59+07:00' · เลยวันนี้แล้วกลับเป็นราคาเต็มเอง · '' = ไม่กำหนด
 const GROUP=[[5,30],[4,25]];     // Family 5 ที่ขึ้นไป 30% · Family 4 ที่ 25% (ร่าง)

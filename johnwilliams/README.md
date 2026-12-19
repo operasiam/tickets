@@ -9,15 +9,15 @@ checkout button is disabled. Prices are hidden; open `/johnwilliams/?preview` to
 ## Zones and prices
 Zones follow Nath's black John Williams TCC price map (concert of 21 March 2026), seat for seat:
 
-| Zone | Seats | Where | Draft price |
+| Zone | Seats | Where | Price |
 |---|---|---|---|
-| Super VIP | 45 | L1 centre N–P | 3,000 |
-| Premium | 75 | L1 centre A–B and K–M | 2,000 |
-| Gold | 397 | L1 side blocks A–D, centre C–J, rear inner sides O–R, centre Q–S; L2 VIP/AC left + AD–AF centre | 1,500 |
-| Silver | 305 | L1 side blocks E–M, rear inner sides S–T, centre T | 1,200 |
-| Standard | 790 | L1 outer sides and U–Z, L2 sides, all of L3 | 800 |
+| Super VIP | 45 | L1 centre N–P | 4,900 |
+| Premium | 75 | L1 centre A–B and K–M | 2,900 |
+| Gold | 397 | L1 side blocks A–D, centre C–J, rear inner sides O–R, centre Q–S; L2 VIP/AC left + AD–AF centre | 1,900 |
+| Silver | 305 | L1 side blocks E–M, rear inner sides S–T, centre T | 1,500 |
+| Standard | 790 | L1 outer sides and U–Z, L2 sides, all of L3 | 900 |
 
-Draft prices are last year's (gross 1,878,500); **not final**, Nath will set them. Change them in the one block at the
+Prices chosen by Nath on 19 Dec 2026 (rounded from the team's 4,999/2,999/1,999/1,599/999); gross 2,415,000 if all 1,612 sell at full price. Last year's map was 3,000/2,000/1,500/1,200/800. Change them in the one block at the
 top of the script (`ZONES`, `EARLY`, `EARLY_UNTIL`, `GROUP`, `LAYOUT`), and in `dash/index.html` (`jw2027.zones`).
 
 ## Files
