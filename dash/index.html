@@ -200,6 +200,7 @@ tr.ox td{background:#0f1730;color:var(--ink2);font-size:13px}
 .soonbox h2{color:#e3d6ff}.soonbox li{margin:4px 0}
 .live2{font-size:12.5px;color:var(--ink2);display:flex;align-items:center;gap:6px}
 .adm .msg.warn{color:#ffb0a8;font-weight:600}
+.mapchk{border:1px solid #e6b54a88;background:#3a2c0d55;color:#f4dfae;font-size:14px;line-height:1.5;margin-bottom:14px}.mapchk b{color:#ffd27a}.mapchk small{color:#d9c79a}
 @media(max-width:1100px){.top{grid-template-columns:1fr}.two,.ana{grid-template-columns:1fr}.kv3{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:860px){
  body.inev #app{grid-template-columns:1fr}
@@ -228,6 +229,7 @@ tr.ox td{background:#0f1730;color:var(--ink2);font-size:13px}
 
 <section class="pg" id="pg-home"><div class="evs" id="evs"></div></section>
 
+<div class="card mapchk" id="mapchk" hidden></div>
 <section class="pg" id="pg-overview">
 <div class="top"><div class="card ringc" id="ring"></div><section class="kpis" id="kpis"></section></div>
 <div class="maprow"><div id="ov-map"></div>
@@ -360,6 +362,20 @@ let ROUTE={ev:null,pg:'home'},EVK='',EV=null,D=null,ME=null,TOKEN=localStorage.g
 let seats=[],byId={},ROOMX='',mapBuilt=false;
 // Only seats that exist on the event's seat map count. The Seats tab can keep old rows (e.g. Carols rows L-N, removed from the map)
 const ONMAP={};function onMap(k,list){if(!ONMAP[k])ONMAP[k]=new Set((k==='carols2026'?SEATS_CK:SEATS).map(([r,row,n])=>r+row+n));return (list||[]).filter(x=>ONMAP[k].has(x[0]))}
+// Seat-map consistency check: Seats tab vs this dashboard's map vs the live sales page. Shown to admins on every event page.
+const PAGEURL={nyc2027:'../vienna/',carols2026:'../carols/'},LIVEIDS={},CHK={};
+async function liveIds(k){if(k in LIVEIDS)return LIVEIDS[k];try{const t=await fetch(PAGEURL[k],{cache:'no-store'}).then(r=>r.text()),i=t.indexOf('const SEATS=[[');if(i<0)throw 0;
+  LIVEIDS[k]=new Set(JSON.parse(t.slice(i+12,t.indexOf(']]',i)+2)).map(([r,row,n])=>r+row+n))}catch(e){LIVEIDS[k]=null}return LIVEIDS[k]}
+async function mapCheck(k,raw){onMap(k,[]);const map=ONMAP[k],sheet=new Set((raw||[]).map(x=>x[0]));
+  const off=(raw||[]).filter(x=>!map.has(x[0])),used=off.filter(x=>x[1]!==0),missing=[...map].filter(id=>!sheet.has(id));
+  const live=await liveIds(k),plus=live?[...live].filter(id=>!map.has(id)):[],minus=live?[...map].filter(id=>!live.has(id)):[];
+  CHK[k]={off:off.length,used,missing,plus,minus};if(k===EVK&&ROUTE.ev)drawChk()}
+function drawChk(){const c=CHK[EVK],el=$('mapchk');if(!c||!ME||ME.role!=='admin'||!(c.off||c.missing.length||c.plus.length||c.minus.length)){el.hidden=true;return}
+  const sn=id=>String(id).replace(/^\d/,''),L=[],lst=a=>a.slice(0,12).map(sn).join(', ')+(a.length>12?' …':'');
+  if(c.off)L.push('<b>'+c.off+' seats in the Seats sheet are not on the seat map</b> and are not counted here.'+(c.used.length?' <b>'+c.used.length+' of them are still sold or held:</b> '+c.used.slice(0,16).map(x=>esc(sn(x[0]))+(x[2]?' ('+esc(x[2])+')':'')).join(', ')+(c.used.length>16?' …':'')+' · these tickets point to seats that no longer exist.':''));
+  if(c.missing.length)L.push('<b>'+c.missing.length+' seats on the map are missing from the Seats sheet:</b> '+esc(lst(c.missing)));
+  if(c.plus.length||c.minus.length)L.push('<b>This dashboard\'s map differs from the live sales page:</b> '+(c.plus.length?c.plus.length+' seats only on the sales page ('+esc(lst(c.plus))+')':'')+(c.plus.length&&c.minus.length?' · ':'')+(c.minus.length?c.minus.length+' only here ('+esc(lst(c.minus))+')':'')+'. Ask Claude to update the dashboard map.');
+  el.innerHTML='⚠️ Seat check<br>'+L.join('<br>')+'<br><small>Checked automatically on every refresh · only admins see this</small>';el.hidden=false}
 function setEv(k){EVK=k;EV=EVENTS[k];const S=k==='carols2026'?SEATS_CK:SEATS;seats=S.map(([r,row,n,x,y,a,p])=>({id:r+row+n,r,row,n,x,y,a,p}));byId=Object.fromEntries(seats.map(s=>[s.id,s]));ROOMX=k==='carols2026'?ROOM_CK:ROOM;mapBuilt=false;$('map').setAttribute('viewBox',EV.vb||'0 184 592 724')}
 // seat ids → "A6–A9, II C3"
 function rng(ids){const g={},o=[];ids.forEach(id=>{const s=byId[id];if(!s){o.push(id);return}const k=(s.r===2?'II ':'')+s.row;(g[k]=g[k]||{row:s.row,n:[]}).n.push(s.n)});
@@ -377,7 +393,7 @@ function side(){const e='#/'+EVK+'/',a=(pg,lab,icon,cls,soon)=>'<a href="'+e+pg+
   $('side').innerHTML='<div class="brand">OPERA SIAM</div><a href="#/">'+ic('all')+'All events</a><div class="sh">'+esc(EV.en)+'</div>'+a('overview','Overview','overview')+a('trends','Sales trends','trends')+a('analytics','Analytics','analytics')+a('orders','Orders','orders')+a('seatmap','Seat map','seatmap')+a('checkin','Check-in / scan logs','checkin')+
    '<div class="sh">Marketing tools</div>'+a('promo','Promo codes','mkt','sub',1)+a('pixel','Sales by source / Meta Pixel','mkt','sub')+(OWN()||can('audit')?'<div class="sh">Admin</div>'+(OWN()?'<a href="#/team">'+ic('details')+'Team &amp; permissions</a>':'')+(can('audit')?'<a href="#/audit">'+ic('orders')+'Audit log</a>':''):'')+'<div class="sh">Coming next</div>'+a('refunds','Refunds','refunds','',1)+a('details','Event details & page','details','',1)}
 function onRoute(){const r=parseHash();if(r.ev&&r.ev!==EVK){setEv(r.ev);SEL.clear();LOST=[];HIT.clear();admMsg='';D=ALL[r.ev]||null}ROUTE=r;
-  document.body.classList.toggle('inev',!!r.ev);document.querySelectorAll('.pg').forEach(p=>p.classList.toggle('on',p.id==='pg-'+r.pg));
+  document.body.classList.toggle('inev',!!r.ev);if(!r.ev)$('mapchk').hidden=true;document.querySelectorAll('.pg').forEach(p=>p.classList.toggle('on',p.id==='pg-'+r.pg));
   const slot=r.pg==='seatmap'?'sm':'ov';$(slot+'-map').appendChild($('mapcard'));$(slot+'-adm').appendChild($('adm'));
   if(r.ev){side();$('allord').href='#/'+EVK+'/orders'}window.scrollTo(0,0);
   if(!ME)return;if(r.ev){if(D)render();load()}else if(r.pg==='team')teamPage();else if(r.pg==='audit')auditPage();else{renderHome();loadAll()}fastPoll();ping()}
@@ -404,8 +420,8 @@ $('out').onclick=()=>{ONL=null;$('onw').hidden=true;api('logout').catch(()=>{});
 $('vs').innerHTML=VST.slice(0,3).map(v=>'<option value="'+v[0]+'">'+v[1]+'</option>').join('');
 
 // ---- load ----
-async function load(){const k=EVK;try{const d=await api('data',k);d.seats=onMap(k,d.seats);ALL[k]=d;if(k!==EVK||!ROUTE.ev)return;D=d;$('live').classList.remove('off');render()}catch(e){if(signinErr(e))return;$('live').classList.add('off');$('upd').textContent='Could not load, retrying'}}
-async function loadAll(){try{const ks=Object.keys(EVENTS),r=await Promise.all(ks.map(k=>api('data',k)));ks.forEach((k,i)=>{r[i].seats=onMap(k,r[i].seats);ALL[k]=r[i]});$('live').classList.remove('off');if(!ROUTE.ev)renderHome()}catch(e){if(signinErr(e))return;$('live').classList.add('off');$('upd').textContent='Could not load, retrying'}}
+async function load(){const k=EVK;try{const d=await api('data',k);mapCheck(k,d.seats);d.seats=onMap(k,d.seats);ALL[k]=d;if(k!==EVK||!ROUTE.ev)return;D=d;$('live').classList.remove('off');render()}catch(e){if(signinErr(e))return;$('live').classList.add('off');$('upd').textContent='Could not load, retrying'}}
+async function loadAll(){try{const ks=Object.keys(EVENTS),r=await Promise.all(ks.map(k=>api('data',k)));ks.forEach((k,i)=>{mapCheck(k,r[i].seats);r[i].seats=onMap(k,r[i].seats);ALL[k]=r[i]});$('live').classList.remove('off');if(!ROUTE.ev)renderHome()}catch(e){if(signinErr(e))return;$('live').classList.add('off');$('upd').textContent='Could not load, retrying'}}
 setInterval(()=>{if(!ME||busy||document.visibilityState!=='visible'||ROUTE.pg==='team'||ROUTE.pg==='audit')return;ROUTE.ev?(D&&load()):loadAll()},60000);
 // ---- who is online now: ping every 60 s while the tab is visible ----
 let ONL=null;const PGL={home:'All events',overview:'Overview',trends:'Sales trends',analytics:'Analytics',orders:'Orders',seatmap:'Seat map',checkin:'Check-in',pixel:'Meta Pixel',promo:'Promo codes',refunds:'Refunds',details:'Event details',team:'Team & permissions',audit:'Audit log'};
@@ -457,7 +473,7 @@ function derive(){const st={},bk={};D.seats.forEach(([id,s,b])=>{st[id]=s;bk[id]
   M={st,bk,O,s2o,V,s2v,kind,paidO,compO,online,vipPaid,vipPaidL,vipCollect,pendO,unpaid:vipCollect+pendAmt,inc,cnt,ee:new Date(D.earlyEnd),cap:seats.length,mon:money(paidO,vipPaidL,D.other)}}
 
 // ---- render ----
-function render(){if(!D||!ROUTE.ev)return;derive();const admin=SE();document.body.classList.toggle('adm-on',admin);
+function render(){if(!D||!ROUTE.ev)return;drawChk();derive();const admin=SE();document.body.classList.toggle('adm-on',admin);
   $('evname').textContent=EV.en;const dl=Math.ceil((new Date(EV.show)-new Date(D.now))/864e5);
   $('evsub').textContent=EV.subEn+' · '+(dl>0?dl+' days to show':dl===0?'show day':'past event');hdr();
   const P=ROUTE.pg;
@@ -489,8 +505,13 @@ function ring(){const cap=M.cap,sold=M.cnt('k2'),cv=M.cnt('kc')+M.cnt('kv'),p=so
 const CH='M-2.3 -7H2.3A2.8 2.8 0 0 1 5.1 -4.2V-.9A2.8 2.8 0 0 1 2.3 1.9H-2.3A2.8 2.8 0 0 1 -5.1 -.9V-4.2A2.8 2.8 0 0 1 -2.3 -7ZM-4.2 .9H4.2A1.4 1.4 0 0 1 5.6 2.3V3.7A1.4 1.4 0 0 1 4.2 5.1H-4.2A1.4 1.4 0 0 1 -5.6 3.7V2.3A1.4 1.4 0 0 1 -4.2 .9Z';
 const XG='linear-gradient(45deg,transparent 42%,#ff2d2d 42%,#ff2d2d 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,#ff2d2d 42%,#ff2d2d 58%,transparent 58%),';
 const KN={k0:'Free',k2:'Sold',kc:'Complimentary',kv:'Paying VIP',k3:'Held',k1:'Checking out (15-min lock)'};
+// Row letters at both ends of each row (the Carols room drawing has none; NY's drawing already has them)
+function rowLabels(list){const g={};list.forEach(s=>{(g[s.r+s.row]=g[s.r+s.row]||[]).push(s)});let h='';
+  Object.values(g).forEach(a=>{a.sort((x,y)=>x.n-y.n);if(a.length<2)return;const end=(p,q)=>{let dx=p.x-q.x,dy=p.y-q.y;const L=Math.hypot(dx,dy)||1;dx/=L;dy/=L;
+    h+='<text x="'+(p.x+dx*14).toFixed(1)+'" y="'+(p.y+dy*14).toFixed(1)+'" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="700" fill="var(--mute)" pointer-events="none">'+p.row+'</text>'};
+    end(a[0],a[1]);end(a[a.length-1],a[a.length-2])});return h}
 function drawMap(admin){const Z=EV.zones;
-  if(!mapBuilt){let h=ROOMX;for(const s of seats)h+='<g class="seat z'+s.p+'" id="s'+s.id+'" data-id="'+s.id+'" transform="translate('+s.x+' '+s.y+') rotate('+s.a+')"><rect x="-8" y="-8" width="16" height="16" fill="transparent"/><path class="ch" d="'+CH+'"/><text y="-2.4">'+s.n+'</text><path class="x" d="M-5 -6.4L5 4.5M5 -6.4L-5 4.5"/></g>';$('map').innerHTML=h;mapBuilt=true}
+  if(!mapBuilt){let h=ROOMX+(EVK==='carols2026'?rowLabels(seats):'');for(const s of seats)h+='<g class="seat z'+s.p+'" id="s'+s.id+'" data-id="'+s.id+'" transform="translate('+s.x+' '+s.y+') rotate('+s.a+')"><rect x="-8" y="-8" width="16" height="16" fill="transparent"/><path class="ch" d="'+CH+'"/><text y="-2.4">'+s.n+'</text><path class="x" d="M-5 -6.4L5 4.5M5 -6.4L-5 4.5"/></g>';$('map').innerHTML=h;mapBuilt=true}
   for(const s of seats){const g=$('s'+s.id);g.setAttribute('class','seat z'+s.p+' '+M.kind[s.id]+(SEL.has(s.id)?' sel':'')+(HIT.has(s.id)?' hit':''))}
   if(!HIT.size)$('maphint').textContent=admin?(ROUTE.pg==='seatmap'?'Block mode: tap free or held seats to select many at once · or type a seat and press Enter':'Tap free or held seats to select them · or type a seat in the search box and press Enter'):'Hover a seat for details';
   $('mlg').innerHTML=[3,1,2].filter(k=>Z[k]).map(k=>'<span><i style="background:'+XG+Z[k].c+'"></i>'+Z[k].en+' sold</span>').join('')+'<span><i style="border:1.5px solid #8a93ad"></i>Free (zone outline)</span><span><i style="background:var(--vip)"></i>Complimentary</span><span><i style="background:var(--vip);outline:1.5px solid var(--acc)"></i>Paying VIP</span><span><i style="background:var(--res)"></i>Held</span><span><i style="background:var(--held)"></i>Checking out</span>'}
