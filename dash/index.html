@@ -65,7 +65,7 @@ button{cursor:pointer}button:hover{border-color:#3a4a72}button:disabled{opacity:
 .seat.kv .ch{fill:var(--vip);stroke:var(--acc);stroke-width:1.4}
 .seat.k3 .ch{fill:var(--res)}
 .seat.k1 .ch{fill:var(--held)}
-.seat .x{display:none;fill:none;stroke:#ff2d2d;stroke-width:1.1;stroke-linecap:round;pointer-events:none}.seat.k2 .x{display:inline}.seat.k2.hit .x,.seat.k2.sel .x{display:none}
+.seat .x{display:none;fill:none;stroke:#ff2d2d;stroke-width:1.1;stroke-linecap:round;pointer-events:none}.seat.k2 .x,.seat.kc .x,.seat.kv .x{display:inline}.seat.k2.hit .x,.seat.k2.sel .x,.seat.kc.sel .x,.seat.kv.sel .x{display:none}
 .seat:hover .ch{opacity:.7}
 .adm-on .seat{cursor:pointer}
 .seat.sel .ch{fill:#3fd07a!important;stroke:#fff;stroke-width:1.4;transform:scale(1.35);transform-box:fill-box;transform-origin:center}
@@ -451,7 +451,9 @@ const tt=$('tt');const tip=(e,h)=>{tt.innerHTML=h;tt.style.display='block';const
 function evStatus(k,now){const e=EVENTS[k];if(Date.parse(e.show)<now)return ['past','Past event'];if(e.draft||(e.salesStart&&Date.parse(e.salesStart)>now))return ['draft','Draft · not live'];return ['pub','Published · on sale']}
 function quick(k,d){const e=EVENTS[k],ss=e.salesStart?Date.parse(e.salesStart):0;
   const OK=d.orders.filter(o=>o.ok&&!/ยกเลิก|หมดเวลา|cancel/i.test(o.st||'')),comp=new Set();OK.filter(o=>o.paid<=0).forEach(o=>o.seats.forEach(s=>comp.add(s)));
-  const sold=d.seats.filter(([id,s])=>s===2&&!comp.has(id)).length,paidO=OK.filter(o=>o.paid>0&&Date.parse(o.t)>=ss),vp=d.vip.filter(v=>v.st==='จ่ายแล้ว'&&v.total>0);
+  const vs=new Set();d.vip.filter(v=>v.st!=='ยกเลิก').forEach(v=>v.seats.forEach(x=>vs.add(x)));
+  // tickets issued count as sold: paid, comps (฿0) and VIP-tab guests on held seats
+  const sold=d.seats.filter(([id,s])=>s===2||(s===3&&vs.has(id))).length,paidO=OK.filter(o=>o.paid>0&&Date.parse(o.t)>=ss),vp=d.vip.filter(v=>v.st==='จ่ายแล้ว'&&v.total>0);
   return {sold,cap:d.seats.length,m:money(paidO,vp,d.other)}}
 function renderHome(){$('evname').textContent='All events';$('evsub').textContent='Choose an event to see its dashboard';hdr();
   const now=ALL[Object.keys(ALL)[0]]?Date.parse(ALL[Object.keys(ALL)[0]].now):Date.now(),ks=Object.keys(EVENTS).sort((a,b)=>{const pa=Date.parse(EVENTS[a].show)<now,pb=Date.parse(EVENTS[b].show)<now;return pa!==pb?(pa?1:-1):(pa?Date.parse(EVENTS[b].show)-Date.parse(EVENTS[a].show):Date.parse(EVENTS[a].show)-Date.parse(EVENTS[b].show))});
@@ -499,13 +501,13 @@ function overview(admin){const today=dkey(D.now),yest=dkey(new Date(new Date(D.n
    '<div class="kpi"><div class="l">Comps + VIP</div><div class="v">'+(comp+vipv)+'</div><div class="d">Free '+comp+' · paying VIP '+vipv+'</div></div>'+
    '<div class="kpi"><div class="l">Seats left</div><div class="v">'+M.cnt('k0')+'</div><div class="d">Held '+M.cnt('k3')+' · paying now '+M.cnt('k1')+'</div></div>';
   if($('oedit'))$('oedit').onclick=e=>{e.preventDefault();editOther()};drawMap(SE());daily($('dseg').querySelector('.on').dataset.m);zones();eb($('eb'),$('ebhint'));holds(can('vip'));recent(admin);log(can('audit'));adminPanel(SE(),true)}
-function ring(){const cap=M.cap,sold=M.cnt('k2'),cv=M.cnt('kc')+M.cnt('kv'),p=sold/cap,R=88,C=2*Math.PI*R,a1=C*p,a2=C*cv/cap,left=M.cnt('k0');
+function ring(){const cap=M.cap,paid=M.cnt('k2'),cv=M.cnt('kc')+M.cnt('kv'),sold=paid+cv,p=sold/cap,R=88,C=2*Math.PI*R,a1=C*paid/cap,a2=C*cv/cap,left=M.cnt('k0');
   $('ring').innerHTML='<div class="l" style="font-size:12.5px;color:var(--ink2);align-self:flex-start">Sales target · sell out</div><svg viewBox="0 0 220 220"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe7a0"/><stop offset=".55" stop-color="#e2b54e"/><stop offset="1" stop-color="#b8862a"/></linearGradient><filter id="rgl"><feGaussianBlur stdDeviation="3"/></filter></defs>'+
    '<circle cx="110" cy="110" r="'+R+'" fill="none" stroke="#1f2a4a" stroke-width="18"/>'+
    (cv?'<circle cx="110" cy="110" r="'+R+'" fill="none" stroke="#e9edf6" stroke-opacity=".5" stroke-width="18" stroke-dasharray="'+a2+' '+C+'" stroke-dashoffset="'+(-a1)+'" transform="rotate(-90 110 110)"/>':'')+
-   (sold?'<circle cx="110" cy="110" r="'+R+'" fill="none" stroke="url(#rg)" stroke-width="18" stroke-linecap="round" opacity=".45" filter="url(#rgl)" stroke-dasharray="'+a1+' '+C+'" transform="rotate(-90 110 110)"/><circle class="rarc" cx="110" cy="110" r="'+R+'" fill="none" stroke="url(#rg)" stroke-width="18" stroke-linecap="round" stroke-dasharray="'+a1+' '+C+'" transform="rotate(-90 110 110)"/>':'')+
+   (paid?'<circle cx="110" cy="110" r="'+R+'" fill="none" stroke="url(#rg)" stroke-width="18" stroke-linecap="round" opacity=".45" filter="url(#rgl)" stroke-dasharray="'+a1+' '+C+'" transform="rotate(-90 110 110)"/><circle class="rarc" cx="110" cy="110" r="'+R+'" fill="none" stroke="url(#rg)" stroke-width="18" stroke-linecap="round" stroke-dasharray="'+a1+' '+C+'" transform="rotate(-90 110 110)"/>':'')+
    '<text x="110" y="106" text-anchor="middle" font-size="46" font-weight="700" fill="#eef2fb">'+Math.round(p*100)+'<tspan font-size="24" fill="#d9b45a">%</tspan></text><text x="110" y="134" text-anchor="middle" font-size="14" fill="#aab4cc">sold '+sold+' / '+cap+'</text></svg>'+
-   '<div class="rl">'+(left?'<b style="color:var(--ink)">'+left+'</b> seats still to sell':'<b style="color:var(--acc)">Sold out!</b>')+(cv?' · '+cv+' comps/VIP':'')+'</div>'}
+   '<div class="rl">'+(left?'<b style="color:var(--ink)">'+left+'</b> seats still to sell':'<b style="color:var(--acc)">Sold out!</b>')+(cv?' · sold includes '+cv+' comps/VIP (฿0)':'')+'</div>'}
 const CH='M-2.3 -7H2.3A2.8 2.8 0 0 1 5.1 -4.2V-.9A2.8 2.8 0 0 1 2.3 1.9H-2.3A2.8 2.8 0 0 1 -5.1 -.9V-4.2A2.8 2.8 0 0 1 -2.3 -7ZM-4.2 .9H4.2A1.4 1.4 0 0 1 5.6 2.3V3.7A1.4 1.4 0 0 1 4.2 5.1H-4.2A1.4 1.4 0 0 1 -5.6 3.7V2.3A1.4 1.4 0 0 1 -4.2 .9Z';
 const XG='linear-gradient(45deg,transparent 42%,#ff2d2d 42%,#ff2d2d 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,#ff2d2d 42%,#ff2d2d 58%,transparent 58%),';
 const KN={k0:'Free',k2:'Sold',kc:'Complimentary',kv:'Paying VIP',k3:'Held',k1:'Checking out (15-min lock)'};
@@ -518,7 +520,7 @@ function drawMap(admin){const Z=EV.zones;
   if(!mapBuilt){let h=ROOMX+(EVK==='carols2026'?rowLabels(seats):'');for(const s of seats)h+='<g class="seat z'+s.p+'" id="s'+s.id+'" data-id="'+s.id+'" transform="translate('+s.x+' '+s.y+') rotate('+s.a+')"><rect x="-8" y="-8" width="16" height="16" fill="transparent"/><path class="ch" d="'+CH+'"/><text y="-2.4">'+s.n+'</text><path class="x" d="M-5 -6.4L5 4.5M5 -6.4L-5 4.5"/></g>';$('map').innerHTML=h;mapBuilt=true}
   for(const s of seats){const g=$('s'+s.id);g.setAttribute('class','seat z'+s.p+' '+M.kind[s.id]+(SEL.has(s.id)?' sel':'')+(HIT.has(s.id)?' hit':''))}
   if(!HIT.size)$('maphint').textContent=admin?(ROUTE.pg==='seatmap'?'Block mode: tap free or held seats to select many at once · or type a seat and press Enter':'Tap free or held seats to select them · or type a seat in the search box and press Enter'):'Hover a seat for details';
-  $('mlg').innerHTML=[3,1,2].filter(k=>Z[k]).map(k=>'<span><i style="background:'+XG+Z[k].c+'"></i>'+Z[k].en+' sold</span>').join('')+'<span><i style="border:1.5px solid #8a93ad"></i>Free (zone outline)</span><span><i style="background:var(--vip)"></i>Complimentary</span><span><i style="background:var(--vip);outline:1.5px solid var(--acc)"></i>Paying VIP</span><span><i style="background:var(--res)"></i>Held</span><span><i style="background:var(--held)"></i>Checking out</span>'}
+  $('mlg').innerHTML=[3,1,2].filter(k=>Z[k]).map(k=>'<span><i style="background:'+XG+Z[k].c+'"></i>'+Z[k].en+' sold</span>').join('')+'<span><i style="border:1.5px solid #8a93ad"></i>Free (zone outline)</span><span><i style="background:'+XG+'var(--vip)"></i>Complimentary</span><span><i style="background:'+XG+'var(--vip);outline:1.5px solid var(--acc)"></i>Paying VIP</span><span><i style="background:var(--res)"></i>Held</span><span><i style="background:var(--held)"></i>Checking out</span>'}
 $('map').addEventListener('mousemove',e=>{const g=e.target.closest('.seat');if(!g||!D)return untip();const s=byId[g.dataset.id],k=M.kind[s.id],Z=EV.zones[s.p];
   let h='<b>'+(s.r===1?'Banyan I ':'Banyan II ')+s.row+s.n+'</b><span class="m">'+Z.en+' · '+KN[k]+'</span>';
   const o=M.s2o[s.id],v=M.s2v[s.id];
