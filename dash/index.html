@@ -120,7 +120,7 @@ dialog input,dialog select{width:100%}
 dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 @media(max-width:1000px){.kpis{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.srcrow{grid-template-columns:110px 1fr 80px}}
 a.hbtn{color:var(--ink2);font-size:13px;text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:7px 11px}
-.onw{position:relative}.onb{background:none;cursor:pointer;display:inline-flex;align-items:center;gap:7px}.ond{width:8px;height:8px;border-radius:50%;background:#3ddc84;box-shadow:0 0 0 3px #3ddc8433;display:inline-block}
+.hhome{color:var(--gold,#e6b54a);border-color:#e6b54a66;font-weight:600}.onw{position:relative}.onb{background:none;cursor:pointer;display:inline-flex;align-items:center;gap:7px}.ond{width:8px;height:8px;border-radius:50%;background:#3ddc84;box-shadow:0 0 0 3px #3ddc8433;display:inline-block}
 .onp{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:280px;max-width:340px;background:var(--card,#141c3a);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 12px 30px #0008;text-align:left}.onp h4{margin:0 0 6px;font-size:13px;color:var(--ink2)}.onr{display:flex;gap:9px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line)}.onr:first-of-type{border-top:0}.onr b{font-size:14px}.onr small{display:block;color:var(--mute);font-size:12px}.onr .ond{margin-top:6px;flex:none}.onr .pill{padding:1px 8px;font-size:11px;border-radius:20px;vertical-align:2px}.onr .ond.idle{background:#e6b54a;box-shadow:0 0 0 3px #e6b54a33}a.hbtn:hover{color:var(--ink);border-color:#3a4a72}
 #ttab input[type=checkbox]{width:17px;height:17px;accent-color:#7a5cc0}#ttab td,#ttab th{text-align:center}#ttab td:first-child,#ttab th:first-child{text-align:left}
 .rt{font-size:11.5px;line-height:1.2}.rt small{display:block;color:var(--mute);font-weight:400}
@@ -216,10 +216,10 @@ tr.ox td{background:#0f1730;color:var(--ink2);font-size:13px}
 <nav id="side"></nav>
 <main>
 <header>
-<div><div class="brand">OPERA SIAM · DASHBOARD</div><h1 id="evname"></h1><div class="sub" id="evsub"></div></div>
+<div><a class="brand" href="#/" style="text-decoration:none;display:block">OPERA SIAM · DASHBOARD</a><h1 id="evname"></h1><div class="sub" id="evsub"></div></div>
 <div class="hdr-r">
 <span class="upd"><span class="live" id="live"></span><span id="upd"></span></span>
-<a class="hbtn" id="hteam" href="#/team" hidden>Team &amp; permissions</a><a class="hbtn" id="haudit" href="#/audit" hidden>Audit log</a>
+<a class="hbtn hhome" id="hhome" href="#/" hidden>← All events</a><a class="hbtn" id="hteam" href="#/team" hidden>Team &amp; permissions</a><a class="hbtn" id="haudit" href="#/audit" hidden>Audit log</a>
 <span class="onw" id="onw" hidden><button class="hbtn onb" id="onb" aria-expanded="false"><i class="ond"></i><span id="onn"></span></button><div class="onp" id="onp" hidden></div></span>
 <span class="pill" id="role"></span>
 <button id="out">Sign out</button>
@@ -436,7 +436,7 @@ function renderHome(){$('evname').textContent='All events';$('evsub').textConten
   $('evs').innerHTML=ks.map(k=>{const e=EVENTS[k],[c,lab]=evStatus(k,now),q=ALL[k]?quick(k,ALL[k]):null,dl=Math.ceil((Date.parse(e.show)-now)/864e5);
    return '<a class="evc" href="#/'+k+'/overview"><div class="po"><div class="ph">'+esc(e.en)+'</div>'+(e.poster?'<img alt="" src="'+esc(e.poster)+'" onerror="this.remove()">':'')+'<span class="badge '+c+'">'+lab+'</span></div><div class="bd"><h3>'+esc(e.en)+'</h3><div class="m">'+esc(e.subEn)+'</div>'+(dl>0?'<div class="m" style="color:var(--acc)">'+dl+' days to go</div>':'')+
     '<div class="st">'+(q?'<div><b>'+q.sold+'</b><small style="color:var(--ink2)"> / '+q.cap+'</small><span>seats sold</span></div><div><b>'+B(q.m.net)+'</b><span>after deductions (est.)</span></div><div style="margin-left:auto;text-align:right"><b>'+Math.round(q.sold/q.cap*100)+'%</b><span>sold</span></div>':'<div class="m">Loading…</div>')+'</div></div></a>'}).join('')}
-function hdr(){const admin=ME&&ME.role==='admin';$('role').textContent=(OWN()?'Owner':admin?'Admin':'View only')+' · '+(ME?ME.email:'');$('hteam').hidden=!(OWN()&&!ROUTE.ev);$('haudit').hidden=!(can('audit')&&!ROUTE.ev);$('role').className='pill'+(admin?' adm':'');
+function hdr(){const admin=ME&&ME.role==='admin';$('role').textContent=(OWN()?'Owner':admin?'Admin':'View only')+' · '+(ME?ME.email:'');$('hhome').hidden=!ROUTE.ev&&ROUTE.pg==='home';$('hteam').hidden=!(OWN()&&!ROUTE.ev);$('haudit').hidden=!(can('audit')&&!ROUTE.ev);$('role').className='pill'+(admin?' adm':'');
   const d=ROUTE.ev?D:ALL[Object.keys(ALL)[0]];if(d)$('upd').textContent='Updated '+tfmt(d.now)+' · every 60 s'}
 
 // ---- derive ----
