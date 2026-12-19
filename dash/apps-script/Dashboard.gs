@@ -31,6 +31,11 @@ var EVENTS = {
     sheet: '1iSammf3GDjtK6bNcAMGPRBl2z-VnBO7OktPy_oN3l9c',
     earlyEnd: null,
     vipPrefix: 'CK26-VIP-'
+  },
+  fidelio2027: {
+    sheet: '1_0WIpckN-pQesCuOxTfCfrFR0kPmraOqF13wygbV9Dw',
+    earlyEnd: null,
+    vipPrefix: 'FD27-VIP-'
   }
 };
 
