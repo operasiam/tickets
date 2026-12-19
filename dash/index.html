@@ -358,6 +358,8 @@ const can=r=>!!(ME&&ME.can&&ME.can.includes(r)),SE=()=>!!D&&(can('seats')||can('
 const PAGES=['overview','trends','analytics','orders','seatmap','checkin','pixel','promo','refunds','details'];
 let ROUTE={ev:null,pg:'home'},EVK='',EV=null,D=null,ME=null,TOKEN=localStorage.getItem('dses')||'',SEL=new Set(),LOST=[],busy=false,ALL={};
 let seats=[],byId={},ROOMX='',mapBuilt=false;
+// Only seats that exist on the event's seat map count. The Seats tab can keep old rows (e.g. Carols rows L-N, removed from the map)
+const ONMAP={};function onMap(k,list){if(!ONMAP[k])ONMAP[k]=new Set((k==='carols2026'?SEATS_CK:SEATS).map(([r,row,n])=>r+row+n));return (list||[]).filter(x=>ONMAP[k].has(x[0]))}
 function setEv(k){EVK=k;EV=EVENTS[k];const S=k==='carols2026'?SEATS_CK:SEATS;seats=S.map(([r,row,n,x,y,a,p])=>({id:r+row+n,r,row,n,x,y,a,p}));byId=Object.fromEntries(seats.map(s=>[s.id,s]));ROOMX=k==='carols2026'?ROOM_CK:ROOM;mapBuilt=false;$('map').setAttribute('viewBox',EV.vb||'0 184 592 724')}
 // seat ids → "A6–A9, II C3"
 function rng(ids){const g={},o=[];ids.forEach(id=>{const s=byId[id];if(!s){o.push(id);return}const k=(s.r===2?'II ':'')+s.row;(g[k]=g[k]||{row:s.row,n:[]}).n.push(s.n)});
@@ -402,8 +404,8 @@ $('out').onclick=()=>{ONL=null;$('onw').hidden=true;api('logout').catch(()=>{});
 $('vs').innerHTML=VST.slice(0,3).map(v=>'<option value="'+v[0]+'">'+v[1]+'</option>').join('');
 
 // ---- load ----
-async function load(){const k=EVK;try{const d=await api('data',k);ALL[k]=d;if(k!==EVK||!ROUTE.ev)return;D=d;$('live').classList.remove('off');render()}catch(e){if(signinErr(e))return;$('live').classList.add('off');$('upd').textContent='Could not load, retrying'}}
-async function loadAll(){try{const ks=Object.keys(EVENTS),r=await Promise.all(ks.map(k=>api('data',k)));ks.forEach((k,i)=>ALL[k]=r[i]);$('live').classList.remove('off');if(!ROUTE.ev)renderHome()}catch(e){if(signinErr(e))return;$('live').classList.add('off');$('upd').textContent='Could not load, retrying'}}
+async function load(){const k=EVK;try{const d=await api('data',k);d.seats=onMap(k,d.seats);ALL[k]=d;if(k!==EVK||!ROUTE.ev)return;D=d;$('live').classList.remove('off');render()}catch(e){if(signinErr(e))return;$('live').classList.add('off');$('upd').textContent='Could not load, retrying'}}
+async function loadAll(){try{const ks=Object.keys(EVENTS),r=await Promise.all(ks.map(k=>api('data',k)));ks.forEach((k,i)=>{r[i].seats=onMap(k,r[i].seats);ALL[k]=r[i]});$('live').classList.remove('off');if(!ROUTE.ev)renderHome()}catch(e){if(signinErr(e))return;$('live').classList.add('off');$('upd').textContent='Could not load, retrying'}}
 setInterval(()=>{if(!ME||busy||document.visibilityState!=='visible'||ROUTE.pg==='team'||ROUTE.pg==='audit')return;ROUTE.ev?(D&&load()):loadAll()},60000);
 // ---- who is online now: ping every 60 s while the tab is visible ----
 let ONL=null;const PGL={home:'All events',overview:'Overview',trends:'Sales trends',analytics:'Analytics',orders:'Orders',seatmap:'Seat map',checkin:'Check-in',pixel:'Meta Pixel',promo:'Promo codes',refunds:'Refunds',details:'Event details',team:'Team & permissions',audit:'Audit log'};
@@ -419,7 +421,7 @@ document.addEventListener('visibilitychange',()=>{if(ME&&document.visibilityStat
 const FAST=8000;let fastT=null,lastSeatCheck=null;
 function fastPoll(){clearTimeout(fastT);fastT=setTimeout(async()=>{
   if(ME&&D&&ROUTE.ev&&(ROUTE.pg==='seatmap'||SEL.size)&&!busy&&document.visibilityState==='visible'){
-    try{const r=await api('seats',EVK);if(D&&r&&r.seats){D.seats=r.seats;D.now=r.now;lastSeatCheck=r.now;derive();drawMap(SE());adminPanel(SE(),true);if(ROUTE.pg==='seatmap')smLive()}}catch(e){}}
+    try{const r=await api('seats',EVK);if(D&&r&&r.seats){D.seats=onMap(EVK,r.seats);D.now=r.now;lastSeatCheck=r.now;derive();drawMap(SE());adminPanel(SE(),true);if(ROUTE.pg==='seatmap')smLive()}}catch(e){}}
   fastPoll()},FAST)}
 
 // ---- tooltip ----
