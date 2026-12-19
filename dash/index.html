@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>Opera Siam · Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 :root{--bg:#0b1226;--surf:#111a33;--surf2:#17223f;--line:#24304f;--ink:#eef2fb;--ink2:#aab4cc;--mute:#7c879f;
@@ -150,6 +150,7 @@ h1 .back{font-size:14px;font-weight:500;color:var(--ink2);text-decoration:none;m
 .evc:hover{border-color:#3a4a72;transform:translateY(-2px)}
 .evc .po{aspect-ratio:16/9;background:linear-gradient(140deg,#2a3a70,#141d3a);position:relative;overflow:hidden}
 .evc .po img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.evc .po.has{aspect-ratio:auto}.evc .po.has img{position:relative;inset:auto;height:auto}
 .evc .po .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;color:#e9d9a8;text-align:center;padding:20px}
 .evc .bd{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
 .evc h3{margin:0;font-size:17px}
@@ -211,9 +212,14 @@ tr.ox td{background:#0f1730;color:var(--ink2);font-size:13px}
  main{padding:14px 12px 40px}.top .kpis{grid-template-columns:repeat(2,1fr)}.top .kpi.hero{grid-column:span 2}
  .otable{display:none}.ocards{display:block}.hbar{grid-template-columns:80px 1fr 90px}
 }
+
+/* Fidelio key-vision title: FIDEL + key + O */
+.kvt{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;letter-spacing:.05em;display:inline-flex;align-items:baseline;white-space:nowrap;color:#f3e7bf}.kvt .kk{height:1.62em;width:.61em;fill:currentColor!important;stroke:none!important;transform:translateY(.29em);margin:0 .02em;flex:none}h1 .kvt{font-size:34px;margin:6px 0 4px}.evc h3 .kvt{font-size:26px;margin-top:4px}.side .sh .kvt{font-size:17px}
+body.fd{--acc:#e2bd62}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><path id="kpath" fill-rule="evenodd" d="M174.8 981.7L163.0 970.5L163.0 875.7L163.0 781.0L156.0 775.3C152.0 772.0 149.0 768.8 149.0 767.8C149.0 765.6 156.1 757.6 160.2 755.2L163.0 753.6L163.0 616.5C163.0 469.7 163.1 472.7 158.0 461.3C156.9 458.6 153.7 453.1 151.0 448.9C145.3 440.4 144.9 437.4 148.6 433.9C153.5 429.4 156.1 423.4 158.7 410.8C162.2 393.5 162.3 385.1 158.7 377.9C154.1 368.4 153.3 368.2 148.0 374.8C134.3 391.9 113.9 401.2 89.5 401.2C65.0 401.3 47.6 394.5 31.5 378.5C4.7 351.8 7.0 312.6 36.9 287.3C40.5 284.2 43.6 281.4 43.8 281.1C43.9 280.7 41.0 278.9 37.3 277.1C10.2 263.8 -3.1 241.6 0.8 216.3C4.0 195.7 15.1 183.3 45.9 165.9C64.3 155.5 69.0 150.3 69.0 140.3C69.1 118.3 84.0 94.8 104.7 84.2C117.0 77.8 125.9 75.8 141.6 75.6L154.7 75.5L152.2 69.0C150.3 64.0 149.7 60.5 149.6 54.0C149.5 41.6 151.5 38.0 170.7 17.3C179.2 8.1 186.4 0.3 186.6 0.1C187.2 -0.6 189.9 2.1 205.4 18.5C223.9 38.1 225.4 40.8 225.4 53.5C225.3 62.1 224.9 64.0 220.6 74.0C220.1 75.3 220.8 75.5 224.5 75.2C230.9 74.6 247.6 76.7 256.2 79.1C285.1 87.1 304.9 111.3 305.0 138.9C305.0 149.4 309.7 155.4 325.1 164.4C351.1 179.5 358.8 185.5 365.2 195.4C375.9 212.0 376.2 236.1 365.9 252.5C359.6 262.6 346.2 273.8 334.8 278.5L330.5 280.3L341.0 290.9C356.2 306.2 361.0 316.6 361.0 334.5C361.0 372.2 328.6 401.0 285.9 401.0C264.2 401.0 246.7 394.2 231.5 379.8L222.9 371.7L219.8 374.6C212.1 381.9 210.8 393.0 216.4 404.7L219.8 411.8L217.8 417.5L215.7 423.1L222.3 429.8C231.3 438.9 231.2 440.7 221.2 451.2C216.7 455.9 216.7 455.9 214.5 469.2C212.2 482.4 212.2 483.1 211.9 615.7L211.5 748.9L218.3 758.0L225.0 767.0L221.1 772.0C215.5 779.1 212.8 786.7 213.2 794.9L213.5 801.5L262.6 802.0L311.6 802.5L315.7 805.2C318.0 806.7 321.0 809.4 322.4 811.3L325.0 814.7L325.0 863.9C325.0 920.3 325.6 916.3 315.7 922.0L310.5 925.0L262.2 925.0C235.7 925.0 213.9 925.1 213.9 925.2C213.8 925.4 213.2 935.3 212.5 947.2C211.4 966.4 211.0 969.3 209.1 972.4C206.5 976.5 189.3 993.0 187.6 992.9C187.0 992.9 181.2 987.9 174.8 981.7ZM281.4 883.2C281.7 881.2 282.0 870.6 282.0 859.8L282.0 840.0L271.5 840.0L261.0 840.0L261.0 863.5L261.0 887.0L270.9 887.0L280.7 887.0L281.4 883.2ZM101.0 379.6C111.1 377.4 128.9 368.3 127.5 366.1C127.3 365.7 124.5 364.8 121.3 364.1C112.9 362.2 102.9 358.3 100.3 355.8C96.5 352.2 97.6 342.2 102.6 333.7C103.6 331.9 104.0 332.0 108.7 334.9C124.4 344.6 136.7 342.1 142.6 328.1C144.8 322.9 144.3 320.0 140.2 313.1C133.0 300.9 119.5 291.7 104.0 288.4C80.3 283.4 53.0 296.0 42.9 316.6C39.7 323.1 39.5 324.1 39.5 334.0C39.5 347.2 42.0 353.1 52.0 363.0C62.8 373.8 74.2 378.7 93.5 380.9C94.0 380.9 97.4 380.3 101.0 379.6ZM298.3 377.9C324.3 369.2 340.0 346.3 334.6 325.0C325.1 287.9 272.8 274.8 243.5 302.2C231.6 313.2 228.8 322.7 234.3 332.5C239.5 341.7 246.2 342.8 262.8 337.5C267.4 336.1 271.8 335.1 272.6 335.4C276.4 336.9 278.1 347.4 275.6 353.3C274.4 356.2 273.2 356.9 260.6 361.4C253.1 364.1 247.0 366.5 247.0 366.9C247.0 367.8 256.5 373.5 261.3 375.5C273.2 380.4 287.9 381.4 298.3 377.9ZM193.4 307.5C202.8 303.0 201.3 291.0 190.9 288.0C186.0 286.6 181.4 287.8 177.4 291.5C168.0 300.4 180.9 313.4 193.4 307.5ZM165.5 272.2C165.5 260.4 163.1 254.6 154.8 246.1C148.6 239.7 136.4 231.0 133.8 231.0C131.2 231.0 120.9 235.3 116.5 238.3L112.8 240.8L125.2 251.3C160.1 281.0 163.5 283.8 164.5 282.8C165.1 282.3 165.5 277.5 165.5 272.2ZM237.5 260.5C250.2 249.6 260.5 240.2 260.5 239.6C260.5 237.8 249.7 233.0 244.2 232.3C237.4 231.5 230.3 235.0 221.4 243.2C210.5 253.5 205.6 267.6 209.0 279.9L210.1 284.2L212.3 282.3C213.5 281.2 224.8 271.4 237.5 260.5ZM71.4 263.8C73.8 263.1 77.3 260.8 79.8 258.3C84.7 253.3 85.2 251.6 81.2 252.7C79.7 253.2 74.9 253.5 70.5 253.5C62.7 253.5 62.5 253.4 61.6 250.7C60.2 246.9 62.4 239.3 65.7 235.8L68.4 233.0L81.2 233.7L94.1 234.3L86.5 226.9C77.1 217.8 70.7 209.4 64.9 198.7C59.9 189.2 57.1 186.0 53.7 186.0C50.1 186.0 38.0 192.4 34.2 196.3L30.9 199.7L35.0 206.7C37.2 210.5 39.0 214.1 39.0 214.5C39.0 215.0 37.3 217.6 35.1 220.5C30.2 226.9 26.0 235.2 26.0 238.3C26.0 243.3 34.7 253.7 43.7 259.3C52.2 264.6 62.8 266.3 71.4 263.8ZM321.1 263.1C336.9 257.7 345.3 249.6 347.5 237.8C348.5 232.7 347.6 230.7 341.4 223.8C338.4 220.5 336.0 217.1 336.0 216.3C336.0 215.5 337.4 211.8 339.0 208.0C340.6 204.2 342.0 200.5 342.0 199.7C342.0 196.3 328.3 187.5 319.9 185.5C317.5 184.9 317.1 185.4 313.1 193.6C307.7 204.9 302.4 212.2 291.1 224.2L282.0 233.8L295.6 234.2C308.2 234.5 309.3 234.7 311.0 236.7C313.2 239.4 314.3 246.6 313.4 251.6L312.7 255.3L301.7 254.7L290.7 254.0L293.5 257.0C300.6 264.5 310.8 266.7 321.1 263.1ZM217.4 225.8C225.7 220.1 233.3 216.9 251.0 211.5C268.9 206.1 274.7 203.3 280.0 197.3C286.4 190.0 287.7 179.2 283.2 170.3C280.6 165.3 278.7 163.6 271.5 160.4C262.0 156.0 257.1 156.0 251.3 160.3C248.6 162.2 245.6 164.8 244.6 165.9L242.7 168.0L251.2 168.0C261.9 168.0 262.5 168.5 261.5 177.6C260.7 185.2 258.7 187.9 252.2 189.8C244.1 192.3 239.9 191.5 231.0 185.8C221.4 179.7 222.7 179.1 215.6 192.9C210.4 203.1 206.6 214.0 204.5 225.1C202.1 238.0 202.2 238.4 207.2 233.7C209.6 231.6 214.1 228.0 217.4 225.8ZM170.5 226.8C168.1 215.2 163.0 200.0 158.0 189.7C155.7 184.9 153.5 181.0 153.2 181.0C152.9 181.0 147.2 183.5 140.5 186.5C126.5 192.8 127.2 192.6 122.1 190.1C112.9 185.4 110.3 180.2 113.1 172.3C114.0 169.6 114.7 169.2 119.3 168.6C122.2 168.3 126.0 168.0 127.8 168.0C129.5 168.0 131.0 167.6 131.0 167.2C131.0 166.2 125.4 160.9 122.0 158.7C116.6 155.0 103.2 158.1 95.9 164.7C89.4 170.6 86.9 183.7 90.7 191.8C95.0 200.9 102.9 205.8 122.0 211.5C143.8 217.9 154.8 223.1 166.0 232.4C169.0 235.0 171.6 236.6 171.8 236.0C172.0 235.5 171.4 231.3 170.5 226.8ZM201.1 184.5C208.3 172.4 215.3 160.9 216.7 159.0C220.8 153.2 218.6 146.5 210.7 141.0C208.8 139.6 202.7 135.0 197.2 130.8L187.2 123.1L174.7 133.0C152.4 150.6 152.1 152.6 168.8 175.7C176.3 186.2 184.1 200.3 185.6 206.3C186.1 208.4 186.5 208.8 187.1 207.8C187.6 207.1 193.9 196.6 201.1 184.5ZM138.5 141.9C139.7 138.2 145.3 132.8 156.6 124.4C172.5 112.7 174.0 109.8 167.3 104.0C155.9 94.0 136.2 92.1 120.2 99.5C108.3 105.0 98.0 118.9 98.0 129.6C98.0 140.1 96.9 139.7 136.7 143.9C137.3 143.9 138.2 143.1 138.5 141.9ZM257.7 141.3L274.0 139.6L275.6 135.3C282.5 117.4 259.4 95.0 234.1 95.0C223.2 95.0 204.0 102.1 204.0 106.2C204.0 112.4 209.4 119.1 220.5 126.5C228.6 132.0 237.0 139.8 237.0 142.0C237.0 143.4 239.0 143.3 257.7 141.3ZM192.8 77.2C198.3 69.2 202.0 61.5 202.0 58.4C202.0 54.9 198.3 50.1 192.1 45.6C186.2 41.2 185.5 41.4 178.6 49.1C172.8 55.6 171.1 60.5 173.4 64.7C175.5 68.9 186.8 83.0 188.0 83.0C188.5 83.0 190.7 80.4 192.8 77.2Z"/></defs></svg>
 <div id="login"><div class="lg"><div class="brand">OPERA SIAM</div><h3>Executive Dashboard</h3><p>Sign in with an authorised Google account · you stay signed in for 30 days</p><div id="gbtn"></div><div class="err" id="lerr" hidden></div></div></div>
 <div id="app" hidden>
 <nav id="side"></nav>
@@ -332,10 +338,10 @@ carols2026:{
   zones:{1:{en:'Seat',full:1200,eb:1200,c:'var(--zB)'}}
 },
 fidelio2027:{
-  en:'Fidelio',subEn:'Thu 4 Mar 2027 · time TBA · Main Hall, Thailand Cultural Centre',draft:true,
+  en:'Fidelio',poster:'../og/fidelio-poster.jpg',subEn:'Thu 4 Mar 2027 · 7:00 PM · Main Hall, Thailand Cultural Centre',draft:true,
   show:'2027-03-04T19:00:00+07:00',sheetName:'จองบัตร Fidelio 2027 (4 มี.ค. 2027 · TCC)',noEB:true,vb:'62.9 30 914.1 1339.8',
   noteEn:'Not on sale yet · draft prices (same as fidelio/index.html)',zorder:['V','P','G','S','T'],
-  zones:{V:{en:'Super VIP',full:4000,eb:4000,c:'#c9a227'},P:{en:'Premium',full:2000,eb:2000,c:'#e0514a'},G:{en:'Gold',full:1500,eb:1500,c:'#ef9a1a'},S:{en:'Silver',full:1000,eb:1000,c:'#3a97de'},T:{en:'Standard',full:600,eb:600,c:'#2fb56a'}}
+  zones:{V:{en:'VIP',full:4000,eb:4000,c:'#c9a227'},P:{en:'Premium',full:2000,eb:2000,c:'#e0514a'},G:{en:'Gold',full:1500,eb:1500,c:'#ef9a1a'},S:{en:'Silver',full:1000,eb:1000,c:'#3a97de'},T:{en:'Standard',full:600,eb:600,c:'#2fb56a'}}
 },
 jw2027:{
   en:'Infinite Worlds: The Music of John Williams',poster:'../og/johnwilliams-poster.jpg',subEn:'Sun 21 Mar 2027 · 6:00 PM · Main Hall, Thailand Cultural Centre',draft:true,
@@ -402,6 +408,8 @@ function drawChk(){const c=CHK[EVK],el=$('mapchk');if(!c||!ME||ME.role!=='admin'
   if(c.missing.length)L.push('<b>'+c.missing.length+' seats on the map are missing from the Seats sheet:</b> '+esc(lst(c.missing)));
   if(c.plus.length||c.minus.length)L.push('<b>This dashboard\'s map differs from the live sales page:</b> '+(c.plus.length?c.plus.length+' seats only on the sales page ('+esc(lst(c.plus))+')':'')+(c.plus.length&&c.minus.length?' · ':'')+(c.minus.length?c.minus.length+' only here ('+esc(lst(c.minus))+')':'')+'. Ask Claude to update the dashboard map.');
   el.innerHTML='⚠️ Seat check<br>'+L.join('<br>')+'<br><small>Checked automatically on every refresh · only admins see this</small>';el.hidden=false}
+const KEYI=c=>'<svg class="'+c+'" viewBox="0 0 374 993" aria-hidden="true"><use href="#kpath"/></svg>';
+function evTitle(k){return k==='fidelio2027'?'<span class="kvt" aria-label="Fidelio">FIDEL'+KEYI('kk')+'O</span>':esc(EVENTS[k].en)}
 function setEv(k){EVK=k;EV=EVENTS[k];const S=k==='fidelio2027'?SEATS_FD:k==='jw2027'?SEATS_JW:k==='carols2026'?SEATS_CK:SEATS;seats=S.map(([r,row,n,x,y,a,p])=>({id:r+row+n,r,row,n,x,y,a,p}));byId=Object.fromEntries(seats.map(s=>[s.id,s]));ROOMX=(k==='fidelio2027'||k==='jw2027')?ROOM_FD:k==='carols2026'?ROOM_CK:ROOM;mapBuilt=false;$('map').setAttribute('viewBox',EV.vb||'0 184 592 724')}
 // seat ids → "A6–A9, II C3"
 function rng(ids){const g={},o=[];ids.forEach(id=>{const s=byId[id];if(!s){o.push(id);return}const k=SPRE(s)+s.row;(g[k]=g[k]||{row:s.row,n:[]}).n.push(s.n)});
@@ -417,7 +425,7 @@ const IC={all:'<path d="M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z"/>',o
  checkin:'<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2"/>',mkt:'<path d="M4 10v4h3l6 4V6L7 10zM17 9a4 4 0 0 1 0 6"/>',refunds:'<path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/>',details:'<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>'};
 const ic=k=>'<svg viewBox="0 0 24 24">'+IC[k]+'</svg>';
 function side(){const e='#/'+EVK+'/',a=(pg,lab,icon,cls,soon)=>'<a href="'+e+pg+'" class="'+(ROUTE.pg===pg?'on ':'')+(cls||'')+(soon?' soon':'')+'">'+(icon?ic(icon):'')+lab+(soon?'<small>part 2</small>':'')+'</a>';
-  $('side').innerHTML='<div class="brand">OPERA SIAM</div><a href="#/">'+ic('all')+'All events</a><div class="sh">'+esc(EV.en)+'</div>'+a('overview','Overview','overview')+a('trends','Sales trends','trends')+a('analytics','Analytics','analytics')+a('orders','Orders','orders')+a('seatmap','Seat map','seatmap')+a('checkin','Check-in / scan logs','checkin')+
+  $('side').innerHTML='<div class="brand">OPERA SIAM</div><a href="#/">'+ic('all')+'All events</a><div class="sh">'+evTitle(EVK)+'</div>'+a('overview','Overview','overview')+a('trends','Sales trends','trends')+a('analytics','Analytics','analytics')+a('orders','Orders','orders')+a('seatmap','Seat map','seatmap')+a('checkin','Check-in / scan logs','checkin')+
    '<div class="sh">Marketing tools</div>'+a('promo','Promo codes','mkt','sub',1)+a('pixel','Sales by source / Meta Pixel','mkt','sub')+(OWN()||can('audit')?'<div class="sh">Admin</div>'+(OWN()?'<a href="#/team">'+ic('details')+'Team &amp; permissions</a>':'')+(can('audit')?'<a href="#/audit">'+ic('orders')+'Audit log</a>':''):'')+'<div class="sh">Coming next</div>'+a('refunds','Refunds','refunds','',1)+a('details','Event details & page','details','',1)}
 function onRoute(){const r=parseHash();if(r.ev&&r.ev!==EVK){setEv(r.ev);SEL.clear();LOST=[];HIT.clear();admMsg='';D=ALL[r.ev]||null}ROUTE=r;
   document.body.classList.toggle('inev',!!r.ev);if(!r.ev)$('mapchk').hidden=true;document.querySelectorAll('.pg').forEach(p=>p.classList.toggle('on',p.id==='pg-'+r.pg));
@@ -478,10 +486,10 @@ function quick(k,d){const e=EVENTS[k],ss=e.salesStart?Date.parse(e.salesStart):0
   // tickets issued count as sold: paid, comps (฿0) and VIP-tab guests on held seats
   const sold=d.seats.filter(([id,s])=>s===2||(s===3&&vs.has(id))).length,paidO=OK.filter(o=>o.paid>0&&Date.parse(o.t)>=ss),vp=d.vip.filter(v=>v.st==='จ่ายแล้ว'&&v.total>0);
   return {sold,cap:d.seats.length,m:money(paidO,vp,d.other)}}
-function renderHome(){$('evname').textContent='All events';$('evsub').textContent='Choose an event to see its dashboard';hdr();
+function renderHome(){$('evname').textContent='All events';document.body.classList.remove('fd');$('evsub').textContent='Choose an event to see its dashboard';hdr();
   const now=ALL[Object.keys(ALL)[0]]?Date.parse(ALL[Object.keys(ALL)[0]].now):Date.now(),ks=Object.keys(EVENTS).sort((a,b)=>{const pa=Date.parse(EVENTS[a].show)<now,pb=Date.parse(EVENTS[b].show)<now;return pa!==pb?(pa?1:-1):(pa?Date.parse(EVENTS[b].show)-Date.parse(EVENTS[a].show):Date.parse(EVENTS[a].show)-Date.parse(EVENTS[b].show))});
   $('evs').innerHTML=ks.map(k=>{const e=EVENTS[k],[c,lab]=evStatus(k,now),q=ALL[k]?quick(k,ALL[k]):null,dl=Math.ceil((Date.parse(e.show)-now)/864e5);
-   return '<a class="evc" href="#/'+k+'/overview"><div class="po"><div class="ph">'+esc(e.en)+'</div>'+(e.poster?'<img alt="" src="'+esc(e.poster)+'" onerror="this.remove()">':'')+'<span class="badge '+c+'">'+lab+'</span></div><div class="bd"><h3>'+esc(e.en)+'</h3><div class="m">'+esc(e.subEn)+'</div>'+(dl>0?'<div class="m" style="color:var(--acc)">'+dl+' days to go</div>':'')+
+   return '<a class="evc" href="#/'+k+'/overview"><div class="po'+(e.poster?' has':'')+'"><div class="ph">'+esc(e.en)+'</div>'+(e.poster?'<img alt="" src="'+esc(e.poster)+'" onerror="this.parentNode.classList.remove(\'has\');this.remove()">':'')+'<span class="badge '+c+'">'+lab+'</span></div><div class="bd"><h3>'+evTitle(k)+'</h3><div class="m">'+esc(e.subEn)+'</div>'+(dl>0?'<div class="m" style="color:var(--acc)">'+dl+' days to go</div>':'')+
     '<div class="st">'+(q?'<div><b>'+q.sold+'</b><small style="color:var(--ink2)"> / '+q.cap+'</small><span>seats sold</span></div><div><b>'+B(q.m.net)+'</b><span>after deductions (est.)</span></div><div style="margin-left:auto;text-align:right"><b>'+Math.round(q.sold/q.cap*100)+'%</b><span>sold</span></div>':'<div class="m">Loading…</div>')+'</div></div></a>'}).join('')}
 function hdr(){const admin=ME&&ME.role==='admin';$('role').textContent=(OWN()?'Owner':admin?'Admin':'View only')+' · '+(ME?ME.email:'');$('hhome').hidden=!ROUTE.ev&&ROUTE.pg==='home';const su=ROUTE.ev&&PAGEURL[ROUTE.ev];$('hsale').hidden=!su;if(su)$('hsale').href=new URL(su,location.href).href;$('hteam').hidden=!(OWN()&&!ROUTE.ev);$('haudit').hidden=!(can('audit')&&!ROUTE.ev);$('role').className='pill'+(admin?' adm':'');
   const d=ROUTE.ev?D:ALL[Object.keys(ALL)[0]];if(d)$('upd').textContent='Updated '+tfmt(d.now)+' · every 60 s'}
@@ -503,7 +511,7 @@ function derive(){const st={},bk={};D.seats.forEach(([id,s,b])=>{st[id]=s;bk[id]
 
 // ---- render ----
 function render(){if(!D||!ROUTE.ev)return;drawChk();derive();const admin=SE();document.body.classList.toggle('adm-on',admin);
-  $('evname').textContent=EV.en;const dl=Math.ceil((new Date(EV.show)-new Date(D.now))/864e5);
+  $('evname').innerHTML=evTitle(EVK);document.body.classList.toggle('fd',EVK==='fidelio2027');const dl=Math.ceil((new Date(EV.show)-new Date(D.now))/864e5);
   $('evsub').textContent=EV.subEn+' · '+(dl>0?dl+' days to show':dl===0?'show day':'past event');hdr();
   const P=ROUTE.pg;
   if(P==='overview'){overview(admin)}else if(P==='seatmap'){drawMap(SE());adminPanel(SE(),true);smLive()}
@@ -720,7 +728,7 @@ function editOther(){const o=D.other||{};$('olab').value=o.label||'Ticketmelon (
 // ---- Team & permissions (owners) ----
 const RN={seats:['Hold seats','hold / release'],vip:['VIP & comps','record guests'],contacts:['Contacts','buyer e-mail, phone'],export:['Export','download lists'],audit:['Audit log','see all changes'],prices:['Prices','part 2'],promo:['Promo codes','part 2'],refunds:['Refunds','part 2'],page:['Page text','part 2: swap text & poster'],layout:['Theme & layout','owners only']};
 const ADMIN_DEF=['seats','vip','contacts','export','audit'];let TEAM=null;
-async function teamPage(){$('evname').textContent='Team & permissions';$('evsub').textContent='Who can sign in, and what each person may do';hdr();
+async function teamPage(){$('evname').textContent='Team & permissions';document.body.classList.remove('fd');$('evsub').textContent='Who can sign in, and what each person may do';hdr();
   if(!OWN()){$('ttab').innerHTML='<tr><td class="empty">Only owners can change people’s rights.</td></tr>';return}
   try{TEAM=await api('users')}catch(e){$('ttab').innerHTML='<tr><td class="empty">'+esc(errText(e.message))+'</td></tr>';return}drawTeam()}
 function drawTeam(){const R=TEAM.rights;
@@ -736,7 +744,7 @@ async function teamSave(p){try{TEAM=await api('userSave',p);tmsg('Saved '+p.emai
 $('tadd').onclick=()=>{const r=$('trole').value;teamSave({email:$('tmail').value.trim(),name:$('tname').value.trim(),role:r,rights:r==='admin'?ADMIN_DEF:[]}).then(()=>{$('tmail').value='';$('tname').value=''})};
 // ---- Audit log ----
 let AUD=[];
-async function auditPage(){$('evname').textContent='Audit log';$('evsub').textContent='Every sign-in, seat change, guest record and rights change, newest first';hdr();
+async function auditPage(){$('evname').textContent='Audit log';document.body.classList.remove('fd');$('evsub').textContent='Every sign-in, seat change, guest record and rights change, newest first';hdr();
   try{AUD=await api('audit')}catch(e){$('atab').innerHTML='<tr><td class="empty">'+esc(errText(e.message))+'</td></tr>';return}
   const who=[...new Set(AUD.map(r=>r[1]))].sort(),evs=[...new Set(AUD.map(r=>r[3]).filter(Boolean))].sort();
   $('awho').innerHTML='<option value="">Everyone</option>'+who.map(w=>'<option>'+esc(w)+'</option>').join('');$('aev').innerHTML='<option value="">All events</option>'+evs.map(k=>'<option value="'+esc(k)+'">'+esc(EVENTS[k]?EVENTS[k].en:k)+'</option>').join('');drawAudit()}
