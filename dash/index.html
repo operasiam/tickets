@@ -119,7 +119,9 @@ dialog label{display:block;font-size:12.5px;color:var(--ink2);margin:10px 0 4px}
 dialog input,dialog select{width:100%}
 dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 @media(max-width:1000px){.kpis{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.srcrow{grid-template-columns:110px 1fr 80px}}
-a.hbtn{color:var(--ink2);font-size:13px;text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:7px 11px}a.hbtn:hover{color:var(--ink);border-color:#3a4a72}
+a.hbtn{color:var(--ink2);font-size:13px;text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:7px 11px}
+.onw{position:relative}.onb{background:none;cursor:pointer;display:inline-flex;align-items:center;gap:7px}.ond{width:8px;height:8px;border-radius:50%;background:#3ddc84;box-shadow:0 0 0 3px #3ddc8433;display:inline-block}
+.onp{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:280px;max-width:340px;background:var(--card,#141c3a);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 12px 30px #0008;text-align:left}.onp h4{margin:0 0 6px;font-size:13px;color:var(--ink2)}.onr{display:flex;gap:9px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line)}.onr:first-of-type{border-top:0}.onr b{font-size:14px}.onr small{display:block;color:var(--mute);font-size:12px}.onr .ond{margin-top:6px;flex:none}.onr .pill{padding:1px 8px;font-size:11px;border-radius:20px;vertical-align:2px}.onr .ond.idle{background:#e6b54a;box-shadow:0 0 0 3px #e6b54a33}a.hbtn:hover{color:var(--ink);border-color:#3a4a72}
 #ttab input[type=checkbox]{width:17px;height:17px;accent-color:#7a5cc0}#ttab td,#ttab th{text-align:center}#ttab td:first-child,#ttab th:first-child{text-align:left}
 .rt{font-size:11.5px;line-height:1.2}.rt small{display:block;color:var(--mute);font-weight:400}
 /* ---- v2 layout: home page + per-event sidebar ---- */
@@ -218,6 +220,7 @@ tr.ox td{background:#0f1730;color:var(--ink2);font-size:13px}
 <div class="hdr-r">
 <span class="upd"><span class="live" id="live"></span><span id="upd"></span></span>
 <a class="hbtn" id="hteam" href="#/team" hidden>Team &amp; permissions</a><a class="hbtn" id="haudit" href="#/audit" hidden>Audit log</a>
+<span class="onw" id="onw" hidden><button class="hbtn onb" id="onb" aria-expanded="false"><i class="ond"></i><span id="onn"></span></button><div class="onp" id="onp" hidden></div></span>
 <span class="pill" id="role"></span>
 <button id="out">Sign out</button>
 </div>
@@ -375,7 +378,7 @@ function onRoute(){const r=parseHash();if(r.ev&&r.ev!==EVK){setEv(r.ev);SEL.clea
   document.body.classList.toggle('inev',!!r.ev);document.querySelectorAll('.pg').forEach(p=>p.classList.toggle('on',p.id==='pg-'+r.pg));
   const slot=r.pg==='seatmap'?'sm':'ov';$(slot+'-map').appendChild($('mapcard'));$(slot+'-adm').appendChild($('adm'));
   if(r.ev){side();$('allord').href='#/'+EVK+'/orders'}window.scrollTo(0,0);
-  if(!ME)return;if(r.ev){if(D)render();load()}else if(r.pg==='team')teamPage();else if(r.pg==='audit')auditPage();else{renderHome();loadAll()}fastPoll()}
+  if(!ME)return;if(r.ev){if(D)render();load()}else if(r.pg==='team')teamPage();else if(r.pg==='audit')auditPage();else{renderHome();loadAll()}fastPoll();ping()}
 window.addEventListener('hashchange',onRoute);
 
 // ---- auth & api ----
@@ -395,13 +398,22 @@ function initG(){if(window.__MOCK){TOKEN='mock';return start()}
   if(!(window.google&&google.accounts))return setTimeout(initG,200);
   google.accounts.id.initialize({client_id:CLIENT_ID,callback:onCred,auto_select:true,cancel_on_tap_outside:false,use_fedcm_for_prompt:true});
   if(TOKEN)start();else{showLogin();google.accounts.id.prompt()}}
-$('out').onclick=()=>{api('logout').catch(()=>{});TOKEN='';ME=null;localStorage.removeItem('dses');if(window.google&&google.accounts)google.accounts.id.disableAutoSelect();D=null;ALL={};showLogin()};
+$('out').onclick=()=>{ONL=null;$('onw').hidden=true;api('logout').catch(()=>{});TOKEN='';ME=null;localStorage.removeItem('dses');if(window.google&&google.accounts)google.accounts.id.disableAutoSelect();D=null;ALL={};showLogin()};
 $('vs').innerHTML=VST.slice(0,3).map(v=>'<option value="'+v[0]+'">'+v[1]+'</option>').join('');
 
 // ---- load ----
 async function load(){const k=EVK;try{const d=await api('data',k);ALL[k]=d;if(k!==EVK||!ROUTE.ev)return;D=d;$('live').classList.remove('off');render()}catch(e){if(signinErr(e))return;$('live').classList.add('off');$('upd').textContent='Could not load, retrying'}}
 async function loadAll(){try{const ks=Object.keys(EVENTS),r=await Promise.all(ks.map(k=>api('data',k)));ks.forEach((k,i)=>ALL[k]=r[i]);$('live').classList.remove('off');if(!ROUTE.ev)renderHome()}catch(e){if(signinErr(e))return;$('live').classList.add('off');$('upd').textContent='Could not load, retrying'}}
 setInterval(()=>{if(!ME||busy||document.visibilityState!=='visible'||ROUTE.pg==='team'||ROUTE.pg==='audit')return;ROUTE.ev?(D&&load()):loadAll()},60000);
+// ---- who is online now: ping every 60 s while the tab is visible ----
+let ONL=null;const PGL={home:'All events',overview:'Overview',trends:'Sales trends',analytics:'Analytics',orders:'Orders',seatmap:'Seat map',checkin:'Check-in',pixel:'Meta Pixel',promo:'Promo codes',refunds:'Refunds',details:'Event details',team:'Team & permissions',audit:'Audit log'};
+async function ping(){if(!ME||document.visibilityState!=='visible')return;try{ONL=await api('ping',{ev:ROUTE.ev||'',pg:ROUTE.pg||'home'});drawOnl()}catch(e){}}
+function drawOnl(){const w=$('onw');if(!ONL||!ONL.length){w.hidden=true;return}w.hidden=false;$('onn').textContent=ONL.length+' online';
+  $('onp').innerHTML='<h4>Signed in now</h4>'+ONL.map(o=>{const me=ME&&o.email===ME.email,where=(o.ev&&EVENTS[o.ev]?EVENTS[o.ev].en+' · ':'')+(PGL[o.pg]||o.pg||'');
+   return '<div class="onr"><i class="ond'+(o.ago>90?' idle':'')+'"></i><div><b>'+esc(o.name||o.email.split('@')[0])+(me?' (you)':'')+'</b> <span class="pill'+(o.tier==='viewer'?'':' adm')+'">'+(o.tier==='owner'?'Owner':o.tier==='admin'?'Admin':'View only')+'</span><small>'+esc(o.email)+'</small><small>'+esc(where)+' · '+(o.ago>90?'last seen '+Math.round(o.ago/60)+' min ago':'active now')+(o.mins>=2?' · on for '+(o.mins<60?o.mins+' min':Math.floor(o.mins/60)+' h '+(o.mins%60)+' min'):'')+'</small></div></div>'}).join('')}
+$('onb').onclick=e=>{e.stopPropagation();const p=$('onp');p.hidden=!p.hidden;$('onb').setAttribute('aria-expanded',String(!p.hidden));if(!p.hidden)ping()};
+document.addEventListener('click',e=>{if(!$('onw').contains(e.target))$('onp').hidden=true});
+setInterval(ping,60000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')ping()});
 document.addEventListener('visibilitychange',()=>{if(ME&&document.visibilityState==='visible'&&ROUTE.pg==='home'||ROUTE.ev)ROUTE.ev?load():loadAll()});
 // Seat map / selecting: light seat-only refresh every 8 s so a seat a customer takes mid-selection is flagged at once
 const FAST=8000;let fastT=null,lastSeatCheck=null;

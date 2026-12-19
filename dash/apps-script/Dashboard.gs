@@ -62,7 +62,8 @@ function doPost(e) {
       case 'userDel': r = userDel_(user, a[0]); break;
       case 'audit': r = auditList_(user, a[0]); break;
       case 'otherRev': r = otherRevSave_(user, ev_(a[0]), a[1]); break;
-      case 'logout': dropSession_(req.token); r = true; break;
+      case 'logout': offline_(user.email); dropSession_(req.token); r = true; break;
+      case 'ping': r = ping_(user, a[0]); break;
       case 'data': r = data_(ev_(a[0]), user); break;
       case 'seats': r = seats_(ev_(a[0])); break;
       case 'hold': r = admin_(user, ev_(a[0]), 'hold', a[1]); break;
@@ -202,6 +203,43 @@ function userDel_(user, p) {
     audit_(user.email, 'ลบผู้ใช้ / Remove user', '', email, '');
   } finally { lock.releaseLock(); }
   return usersList_(user);
+}
+
+// ---------- who is online now ----------
+// Every open dashboard tab pings once a minute while it is visible. Someone counts as online
+// if their last ping was under ONLINE_SEC ago. Kept in the script cache only (nothing written
+// to Sheets). Admins and owners see the list; view-only people only send pings.
+var ONLINE_SEC = 150;
+function online_() {
+  try { return JSON.parse(CacheService.getScriptCache().get('online') || '{}') || {}; } catch (e) { return {}; }
+}
+function onlineSave_(fn) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(3000)) return online_();
+  try {
+    var map = online_(), now = Date.now();
+    Object.keys(map).forEach(function (e) { if (now - map[e].at > ONLINE_SEC * 1000) delete map[e]; });
+    fn(map, now);
+    CacheService.getScriptCache().put('online', JSON.stringify(map), 21600);
+    return map;
+  } finally { lock.releaseLock(); }
+}
+function ping_(user, p) {
+  p = p || {};
+  var map = onlineSave_(function (m, now) {
+    var old = m[user.email] || {};
+    m[user.email] = { at: now, since: old.since || now, tier: user.tier, ev: clean_(p.ev, 20), pg: clean_(p.pg, 20) };
+  });
+  if (user.role !== 'admin') return null;
+  var u = users_(), now = Date.now();
+  return Object.keys(map).filter(function (e) { return now - map[e].at <= ONLINE_SEC * 1000; }).sort().map(function (e) {
+    var m = map[e];
+    return { email: e, name: (u[e] && u[e].name) || '', tier: m.tier, ev: m.ev, pg: m.pg,
+      ago: Math.max(0, Math.round((now - m.at) / 1000)), mins: Math.round((now - (m.since || m.at)) / 60000) };
+  });
+}
+function offline_(email) {
+  onlineSave_(function (m) { delete m[email]; });
 }
 
 // ---------- audit log: one spreadsheet for every change, sign-in and rights edit ----------
