@@ -335,22 +335,31 @@ const DRAFT={max:MAXSEATS,bulk:GROUP,early:EARLY>0,zones:Object.fromEntries(ZORD
 const PREVIEW=/[?&]preview\b/.test(location.search);
 const showP=()=>!!CF&&(!CF.closed||PREVIEW);
 let CF=null,sel=[],cur=null,timer=null,view=null,CODE=null,ADM=null;const seats={};
-// ผังวาดจาก LAYOUT · id ที่นั่ง = ชั้น+แถว+เลข เช่น 1A13, 2VIP5, 3AJ20
-const RN={},VB={},SP=15,RH=17,GAP=1.6,FULLW=(19+16+19+2*GAP)*SP,X0=50;
+// ผังวาดจาก LAYOUT ให้แถวโค้งตามผังจริงหอประชุมใหญ่ TCC · id ที่นั่ง = ชั้น+แถว+เลข เช่น 1A13, 2VIP5, 3AJ20
+// ARC: แต่ละชั้นมีจุดศูนย์กลางโค้งของตัวเอง r0 = รัศมีแถวแรก (ยิ่งมากยิ่งโค้งน้อย)
+const RN={},VB={},SP=15,RH=18,GAP=1.6,CX=520;
+const ARC={1:{r0:430,aisleGap:30},2:{r0:1000},3:{r0:1100}};
 let MAPBG='',MY=0;
-(()=>{let Y=120,g='';const sw=FULLW*0.55,sx=X0+(FULLW-sw)/2;
-g+='<rect x="'+sx+'" y="40" width="'+sw+'" height="56" rx="6" fill="#8a671b"/><text x="'+(X0+FULLW/2)+'" y="76" text-anchor="middle" font-size="22" font-weight="800" letter-spacing="6" fill="#fbf4e2">STAGE · เวที</text>';
-LAYOUT.forEach(lv=>{RN[lv.z]=lv.name;const W=lv.w,tot=(W.L+W.C+W.R+2*GAP)*SP,x0=X0+(FULLW-tot)/2,off={L:0,C:(W.L+GAP)*SP,R:(W.L+W.C+2*GAP)*SP},top=Y;
-  let rows='';Y+=40;
-  lv.rows.forEach(([row,st,segs])=>{const y=Y+RH/2;
-    segs.forEach(([b,a,e,tier])=>{for(let n=a;n<=e;n++){const x=x0+off[b]+COLS[st][b](n)*SP+SP/2;
-      if(tier==='X'){rows+='<rect class="blk" x="'+(x-5.5).toFixed(1)+'" y="'+(y-5.5).toFixed(1)+'" width="11" height="11" rx="2"/>';continue}
-      const id=lv.z+row+n;seats[id]={id,z:lv.z,r:row,n,x,y,a:0,p:tier,st:0}}});
-    rows+='<text class="rl" x="'+(x0-10)+'" y="'+(y+4)+'" text-anchor="end">'+row+'</text><text class="rl" x="'+(x0+tot+10)+'" y="'+(y+4)+'">'+row+'</text>';
-    Y+=RH;if(lv.aisle===row){rows+='<text class="rl" x="'+(X0+FULLW/2)+'" y="'+(Y+RH*0.55)+'" text-anchor="middle" font-size="9" letter-spacing="3">AISLE · ทางเดิน</text>';Y+=RH}});
-  Y+=8;g+='<rect class="lvb" x="'+(X0-36)+'" y="'+top+'" width="'+(FULLW+72)+'" height="'+(Y-top)+'" rx="12"/><text class="lvn" x="'+(X0+FULLW/2)+'" y="'+(top+26)+'" text-anchor="middle">'+lv.name.toUpperCase()+' · '+lv.th+'</text>'+rows;
-  VB[lv.z]=(X0-44)+' '+(top-8)+' '+(FULLW+88)+' '+(Y-top+16);Y+=24});
-MY=Y;VB[0]=(X0-44)+' 30 '+(FULLW+88)+' '+(Y-30);
+(()=>{let g='',Y=0;const f=v=>v.toFixed(1),bx=[];
+function build(lv,top){const A=ARC[lv.z],W=lv.w,tot=(W.L+W.C+W.R+2*GAP)*SP,off={L:0,C:(W.L+GAP)*SP,R:(W.L+W.C+2*GAP)*SP},cy=top-A.r0,S=[];
+  let R=A.r0,rows='',minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9;
+  const pos=(xo,r)=>{const th=xo/r;return [CX+r*Math.sin(th),cy+r*Math.cos(th),-th*180/Math.PI]};
+  lv.rows.forEach(([row,sty,segs])=>{let lo=1e9,hi=-1e9;
+    segs.forEach(([b,a,e,tier])=>{for(let n=a;n<=e;n++){const xo=off[b]+COLS[sty][b](n)*SP+SP/2-tot/2;lo=Math.min(lo,xo);hi=Math.max(hi,xo);const [x,y,ang]=pos(xo,R);
+      minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+      if(tier==='X'){rows+='<rect class="blk" x="-5.5" y="-5.5" width="11" height="11" rx="2" transform="translate('+f(x)+' '+f(y)+') rotate('+f(ang)+')"/>';continue}
+      S.push({id:lv.z+row+n,z:lv.z,r:row,n,x,y,a:+ang.toFixed(1),p:tier,st:0})}});
+    [lo-SP*1.3,hi+SP*1.3].forEach(xo=>{const [x,y,ang]=pos(xo,R);rows+='<text class="rl" text-anchor="middle" transform="translate('+f(x)+' '+f(y+3.5)+') rotate('+f(ang)+')">'+row+'</text>'});
+    R+=RH;if(lv.aisle===row){const [x,y]=pos(0,R+A.aisleGap/2-RH/2);rows+='<text class="rl" x="'+f(x)+'" y="'+f(y+3)+'" text-anchor="middle" font-size="9" letter-spacing="3">AISLE · ทางเดิน</text>';R+=A.aisleGap}});
+  return {rows,S,minX,maxX,minY,maxY}}
+const ST=150;g+='<path d="M'+f(CX-330)+' 40 H'+f(CX+330)+' L'+f(CX+250)+' '+(ST-40)+' Q'+CX+' '+(ST+10)+' '+f(CX-250)+' '+(ST-40)+'Z" fill="#8a671b"/><text x="'+CX+'" y="'+(ST-62)+'" text-anchor="middle" font-size="24" font-weight="800" letter-spacing="8" fill="#fbf4e2">STAGE · เวที</text>';
+Y=ST;
+LAYOUT.forEach((lv,i)=>{RN[lv.z]=lv.name;let top=Y+60,r=build(lv,top);top+=Math.max(0,top-r.minY)-(i?0:40);r=build(lv,top);
+  r.S.forEach(s=>seats[s.id]=s);
+  const bx0=r.minX-36,by0=Math.min(r.minY,top-28)-30,bw=r.maxX-r.minX+72,bh=r.maxY+26-by0;
+  g+='<rect class="lvb" x="'+f(bx0)+'" y="'+f(by0)+'" width="'+f(bw)+'" height="'+f(bh)+'" rx="18"/><text class="lvn" x="'+CX+'" y="'+f(top-22)+'" text-anchor="middle">'+lv.name.toUpperCase()+' · '+lv.th+'</text>'+r.rows;
+  VB[lv.z]=f(bx0-10)+' '+f(by0-10)+' '+f(bw+20)+' '+f(bh+20);bx.push([bx0,bw]);Y=by0+bh});
+const X0=Math.min(...bx.map(b=>b[0]))-10,X1=Math.max(...bx.map(b=>b[0]+b[1]))+10;MY=Y;VB[0]=f(X0)+' 30 '+f(X1-X0)+' '+f(Y+10-30);
 MAPBG=g+'<text id="entry" x="-999" y="-999"></text>'})();
 
 const $=id=>document.getElementById(id);
