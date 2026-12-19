@@ -239,7 +239,9 @@ const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const lab=s=>RN[s.z]+' '+s.r+s.n;
 const fmt=v=>Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const amtH=v=>{const[b,c]=fmt(v).split('.');return b+'.<em>'+c+'</em>'};
-const SRC=(()=>{try{const u=new URLSearchParams(location.search);let v=(u.get('src')||u.get('ref')||'').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,20);if(v){localStorage.setItem('src',JSON.stringify({s:v,t:Date.now()}))}else{const o=JSON.parse(localStorage.getItem('src')||'null');if(o&&Date.now()-o.t<30*864e5)v=o.s}return v}catch(e){return ''}})();
+const SRC=(()=>{try{const u=new URLSearchParams(location.search),c=x=>String(x||'').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,20);
+// explicit tag first (src/ref, then utm_source as used in our emails); then where the click came from: fbclid = any Facebook/Instagram link or ad, openExternalBrowser = opened from inside LINE
+let v=c(u.get('src')||u.get('ref')||u.get('utm_source'));if(!v&&u.get('fbclid'))v='facebook';if(!v&&u.get('openExternalBrowser'))v='line-app';if(v){localStorage.setItem('src',JSON.stringify({s:v,t:Date.now()}))}else{const o=JSON.parse(localStorage.getItem('src')||'null');if(o&&Date.now()-o.t<30*864e5)v=o.s}return v}catch(e){return ''}})();
 const base=ids=>ids.reduce((tt,i)=>tt+CF.zones[seats[i].p].price,0);
 const BK=()=>(CF&&CF.bulk)||[[8,20],[4,15]];
 const bulkP=n=>{for(const b of BK())if(n>=b[0])return b[1];return 0};
