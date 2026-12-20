@@ -605,7 +605,7 @@ function daily(m){const W=560,H=210,Lm=52,R=8,T=14,Bm=26;const now=new Date(D.no
   $('daily').innerHTML=s;$('daily').onmousemove=e=>{const r=e.target.closest('.hit');if(!r)return untip();const i=+r.dataset.i,os=M.inc.filter(x=>dkey(x[0])===days[i]);
     tip(e,'<b>'+dfmt(days[i]+'T12:00:00+07:00',{weekday:'short'})+(i===ti?' (today)':'')+'</b>'+B(os.reduce((a,x)=>a+x[1],0))+'<br><span class="m">'+os.reduce((a,x)=>a+x[2],0)+' seats · '+os.length+' orders</span>')};$('daily').onmouseleave=untip;
   const tot=m==='rev'?B(v.reduce((a,b)=>a+b,0)):v.reduce((a,b)=>a+b,0)+' seats';
-  $('dhint').textContent=(EV.salesStart?'Since sales opened '+dfmt(EV.salesStart):'Last '+n+' days')+' · total '+tot+' · dark purple bar = today'}
+  $('dhint').textContent=(EV.salesStart?'Since sales opened '+dfmt(EV.salesStart):'Last '+n+' days')+' · total '+tot+' · darker bar = today'}
 $('dseg').onclick=e=>{const b=e.target.closest('button');if(!b||!D)return;[...$('dseg').children].forEach(x=>x.classList.toggle('on',x===b));daily(b.dataset.m)};
 function zoneRev(){const Z=EV.zones,zr={};M.paidO.forEach(o=>{const f=o.seats.reduce((a,s)=>a+(byId[s]?Z[byId[s].p].full:0),0)||1;o.seats.forEach(s=>{if(byId[s]){const p=byId[s].p;zr[p]=(zr[p]||0)+o.paid*Z[p].full/f}})});return zr}
 function zones(){const Z=EV.zones,zr=zoneRev();
