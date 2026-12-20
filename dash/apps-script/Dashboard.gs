@@ -25,22 +25,27 @@ var EVENTS = {
   nyc2027: {
     sheet: '1bgh55nRLi2LNhrOCbN6Q2X77kzOprfFTjtpq6Mk9eyY',
     earlyEnd: '2026-12-25T23:59:59.999+07:00',
-    vipPrefix: 'NY27-VIP-'
+    vipPrefix: 'NY27-VIP-',
+    // starting prices for the Ticket prices page: [zone id on the seat map, name, regular, early bird or '']
+    zones: [['3', 'Zone A', 1500, 1250], ['1', 'Zone B', 1200, 1000], ['2', 'Zone C', 900, 750]]
   },
   carols2026: {
     sheet: '1iSammf3GDjtK6bNcAMGPRBl2z-VnBO7OktPy_oN3l9c',
     earlyEnd: null,
-    vipPrefix: 'CK26-VIP-'
+    vipPrefix: 'CK26-VIP-',
+    zones: [['1', 'Seat', 1200, '']]
   },
   fidelio2027: {
     sheet: '1_0WIpckN-pQesCuOxTfCfrFR0kPmraOqF13wygbV9Dw',
     earlyEnd: null,
-    vipPrefix: 'FD27-VIP-'
+    vipPrefix: 'FD27-VIP-',
+    zones: [['V', 'VIP', 4000, ''], ['P', 'Premium', 2000, ''], ['G', 'Gold', 1500, ''], ['S', 'Silver', 1000, ''], ['T', 'Standard', 600, '']]
   },
   jw2027: {
     sheet: '1pZTGaItxxtV0FFym3Nn6DvQ2sAQBUCz0q1Us2zVwuc8',
     earlyEnd: null,
-    vipPrefix: 'JW27-VIP-'
+    vipPrefix: 'JW27-VIP-',
+    zones: [['V', 'Super VIP', 4900, ''], ['P', 'Premium', 2900, ''], ['G', 'Gold', 1900, ''], ['S', 'Silver', 1500, ''], ['T', 'Standard', 900, '']]
   }
 };
 
@@ -60,6 +65,8 @@ function doGet() {
 function doPost(e) {
   try {
     var req = JSON.parse(e.postData.contents);
+    // the only call without sign-in: a draft sales page reads its prices (names and baht only)
+    if (req.api === 'pubPrices') return out_({ ok: true, result: pubPrices_(ev_((req.a || [])[0])) });
     var user = auth_(req.token);
     var a = req.a || [];
     var r;
@@ -71,6 +78,9 @@ function doPost(e) {
       case 'userSave': r = userSave_(user, a[0]); break;
       case 'userDel': r = userDel_(user, a[0]); break;
       case 'audit': r = auditList_(user, a[0]); break;
+      case 'prices': r = prices_(user, ev_(a[0])); break;
+      case 'priceSave': r = priceSave_(user, ev_(a[0]), a[1]); break;
+      case 'priceLock': r = priceLock_(user, ev_(a[0]), a[1]); break;
       case 'otherRev': r = otherRevSave_(user, ev_(a[0]), a[1]); break;
       case 'logout': offline_(user.email); dropSession_(req.token); r = true; break;
       case 'ping': r = ping_(user, a[0]); break;
@@ -448,6 +458,123 @@ function otherRevSave_(user, ev, p) {
     return all[ev.key] || null;
   } finally { lock.releaseLock(); }
 }
+// ---------- ticket prices: editable while the event is a draft, locked for good once it sells ----------
+// Prices live in the event sheet, tab PRICE_TAB: A zone id · B name · C regular · D early bird ('' = none) · E early bird until (row 2).
+// The booking backend reads the same tab, so what is saved here is what customers pay.
+// Lock (Script Property PRICELOCK = {event: {at, by, why}}) is one way: set automatically by the first paid
+// order, or by a person with the prices right pressing "Published" or "Ads are out". Nobody can unlock from the dashboard.
+var PRICE_TAB = 'ราคาบัตร / Prices';
+var PRICE_HEAD = ['โซน / Zone', 'ชื่อ / Name', 'ราคาปกติ / Regular', 'Early Bird', 'Early Bird ถึง / until'];
+var LOCK_WHY = { sale: 'First ticket sold', published: 'Published / on sale', ads: 'Ads or promotion already out' };
+
+function priceLocks_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('PRICELOCK') || '{}') || {}; } catch (e) { return {}; }
+}
+function setPriceLock_(ev, by, why, extra) {
+  var all = priceLocks_();
+  if (all[ev.key]) return all[ev.key];
+  all[ev.key] = { at: new Date().toISOString(), by: by, why: why, extra: clean_(extra, 80) };
+  PropertiesService.getScriptProperties().setProperty('PRICELOCK', JSON.stringify(all));
+  audit_(by, 'ล็อกราคา / Prices locked', ev.key, '', (LOCK_WHY[why] || why) + (extra ? ' · ' + extra : ''));
+  return all[ev.key];
+}
+// first paid order (money received, any later status) locks the prices
+function firstSale_(ss) {
+  var first = null;
+  rows_(ss, 'Orders').forEach(function (r) {
+    if (!r[0] || !(Number(r[8]) > 0)) return;
+    var t = iso_(r[1]);
+    if (!first || t < first.t) first = { id: String(r[0]), t: t };
+  });
+  return first;
+}
+function priceLock_(user, ev, why) {
+  need_(user, 'prices');
+  if (why !== 'published' && why !== 'ads') throw new Error('bad');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { setPriceLock_(ev, user.email, why, ''); } finally { lock.releaseLock(); }
+  return prices_(user, ev);
+}
+function lockState_(ev, ss) {
+  var l = priceLocks_()[ev.key];
+  if (l) return l;
+  var f = firstSale_(ss);
+  if (!f) return null;
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { return setPriceLock_(ev, 'system', 'sale', f.id); } finally { lock.releaseLock(); }
+}
+function priceSheet_(ss, ev) {
+  var sh = ss.getSheetByName(PRICE_TAB);
+  if (!sh) {
+    sh = ss.insertSheet(PRICE_TAB);
+    sh.getRange(1, 1, 1, PRICE_HEAD.length).setValues([PRICE_HEAD]).setFontWeight('bold').setBackground('#fff3c4');
+    sh.setFrozenRows(1);
+    var z = (ev.zones || []).map(function (r, i) { return [r[0], r[1], r[2], r[3], i === 0 ? (ev.earlyEnd || '') : '']; });
+    sh.getRange(2, 5, 50, 1).setNumberFormat('@');
+    if (z.length) sh.getRange(2, 1, z.length, 5).setValues(z);
+  }
+  return sh;
+}
+function readPrices_(ss, ev) {
+  var sh = priceSheet_(ss, ev), until = '';
+  var zones = rows_(ss, PRICE_TAB).filter(function (r) { return String(r[0]).trim(); }).map(function (r, i) {
+    if (i === 0) until = iso_(r[4]);
+    return { id: String(r[0]).trim(), name: String(r[1]), full: Number(r[2]) || 0, eb: r[3] === '' || r[3] == null ? null : Number(r[3]) || null };
+  });
+  return { zones: zones, ebUntil: until };
+}
+function prices_(user, ev) {
+  var ss = SpreadsheetApp.openById(ev.sheet), p = readPrices_(ss, ev), l = lockState_(ev, ss);
+  return { zones: p.zones, ebUntil: p.ebUntil, lock: l ? { at: l.at, by: l.by, why: LOCK_WHY[l.why] || l.why, extra: l.extra || '' } : null,
+    canEdit: !l && user.can.indexOf('prices') >= 0 };
+}
+function pubPrices_(ev) {
+  var ss = SpreadsheetApp.openById(ev.sheet), p = readPrices_(ss, ev);
+  return { zones: p.zones.map(function (z) { return { id: z.id, name: z.name, full: z.full, eb: z.eb }; }), ebUntil: p.ebUntil };
+}
+function priceSave_(user, ev, p) {
+  need_(user, 'prices');
+  p = p || {};
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var ss = SpreadsheetApp.openById(ev.sheet);
+    // checked again inside the lock: a sale that came in a second ago wins
+    if (priceLocks_()[ev.key]) throw new Error('pricelocked');
+    var f = firstSale_(ss);
+    if (f) { setPriceLock_(ev, 'system', 'sale', f.id); throw new Error('pricelocked'); }
+    var old = readPrices_(ss, ev), byId = {};
+    old.zones.forEach(function (z) { byId[z.id] = z; });
+    var inp = p.zones || [], seen = {};
+    if (!inp.length || inp.length !== old.zones.length) throw new Error('badprice');
+    var rows = inp.map(function (z) {
+      var id = String(z.id || ''), o = byId[id];
+      if (!o || seen[id]) throw new Error('badprice');
+      seen[id] = 1;
+      var full = Math.round(Number(z.full)), eb = z.eb === '' || z.eb == null ? '' : Math.round(Number(z.eb));
+      if (!(full > 0 && full <= 100000)) throw new Error('badprice');
+      if (eb !== '' && !(eb > 0 && eb < full)) throw new Error('badeb');
+      return [id, clean_(z.name, 40) || o.name, full, eb, ''];
+    });
+    var until = String(p.ebUntil || '').trim();
+    if (until && isNaN(Date.parse(until))) throw new Error('baddate');
+    rows[0][4] = until;
+    var sh = priceSheet_(ss, ev);
+    sh.getRange(2, 1, Math.max(sh.getLastRow() - 1, rows.length), 5).clearContent();
+    sh.getRange(2, 5, rows.length, 1).setNumberFormat('@');
+    sh.getRange(2, 1, rows.length, 5).setValues(rows);
+    var diff = rows.map(function (r) {
+      var o = byId[r[0]], d = [];
+      if (o.full !== r[2]) d.push(o.full + '→' + r[2]);
+      if ((o.eb || '') !== r[3]) d.push('EB ' + (o.eb || '-') + '→' + (r[3] || '-'));
+      if (o.name !== r[1]) d.push('"' + o.name + '"→"' + r[1] + '"');
+      return d.length ? r[1] + ' ' + d.join(' ') : '';
+    }).filter(String);
+    if (old.ebUntil !== until) diff.push('EB until ' + (old.ebUntil || '-') + '→' + (until || '-'));
+    audit_(user.email, 'แก้ราคา / Prices', ev.key, '', diff.join(' · ') || 'no change');
+  } finally { lock.releaseLock(); }
+  return prices_(user, ev);
+}
+
 function clean_(s, n) {
   return String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').replace(/^[=+\-@]+/, '').trim().slice(0, n || 200);
 }

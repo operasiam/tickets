@@ -35,3 +35,11 @@ https://docs.google.com/spreadsheets/d/1pZTGaItxxtV0FFym3Nn6DvQ2sAQBUCz0q1Us2zVw
 2. Paste `dash/apps-script/Dashboard.gs` into the "Opera Siam Dashboard" Apps Script and deploy a new version
    (adds `jw2027`), so the dashboard can read the sheet.
 3. Remove `noindex` when ready.
+
+## Prices from the dashboard (Dec 2026)
+Admins with the **Prices** right edit prices on the dashboard page **Ticket prices** while the event is a draft.
+They are saved in the event sheet, tab `ราคาบัตร / Prices` (A zone · B name · C regular · D early bird · E early bird until).
+While `API` is empty this page reads them through the dashboard's public `pubPrices` call (falls back to `ZONES`).
+**When the booking backend is connected, its `getConfig` and its price check at booking must read that same tab**, so
+the price customers pay is the one set on the dashboard. Prices lock for good at the first paid order, or when someone
+presses Published / Ads are out on the dashboard.

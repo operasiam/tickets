@@ -199,6 +199,8 @@ tr.ox td{background:#0f1730;color:var(--ink2);font-size:13px}
 .ana{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .hbar{display:grid;grid-template-columns:120px 1fr 160px;gap:10px;align-items:center;padding:5px 0;font-size:13.5px}
 .hbar .b{height:14px;border-radius:0 4px 4px 0;background:var(--zB);min-width:2px}.hbar .n{text-align:right;color:var(--ink2);font-variant-numeric:tabular-nums}
+.plk{border:1px solid var(--line);background:var(--surf2);border-radius:12px;padding:10px 14px;margin:10px 0 12px;font-size:14px}.plk.on{border-color:#6b5a2a;background:#2a2412;color:#f0d38c}.plk small{color:var(--ink2)}
+#ptab input{width:120px;text-align:right}.prow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:14px}.prow small{color:var(--mute)}.plkb{border-top:1px solid var(--line);padding-top:12px;color:var(--ink2)}
 .soonbox{border:1px dashed #3b2f6b;background:#15112b;border-radius:14px;padding:18px 20px;color:var(--ink2)}
 .soonbox h2{color:#e3d6ff}.soonbox li{margin:4px 0}
 .live2{font-size:12.5px;color:var(--ink2);display:flex;align-items:center;gap:6px}
@@ -279,6 +281,8 @@ body.fd{--acc:#e2bd62}
 <div class="card"><div class="tb"><h2 style="margin:0">Scan log</h2><input type="search" id="ciq" placeholder="Search seat, name or order" autocomplete="off" style="max-width:320px;margin-left:auto"></div><div class="hint">Each ticket the door scanner accepted, newest first. The scanner doesn't record which door or device yet.</div><div class="tw" style="max-height:600px;overflow:auto"><table id="citab"></table></div></div>
 </section>
 
+<section class="pg" id="pg-prices"><div class="card"><h2>Ticket prices</h2><div class="hint">Admins with the Prices right can change prices while the event is a draft. Prices lock for good when the first ticket is sold, or when someone presses <b>Published</b> or <b>Ads are out</b> below. Every change is saved in the audit log.</div>
+<div id="plock"></div><div class="tw"><table id="ptab"></table></div><div id="pfoot"></div><div class="msg" id="pmsg"></div></div></section>
 <section class="pg" id="pg-pixel"><div class="card" style="margin-bottom:14px"><h2>Sales by source</h2><div class="hint">From the ?src= tag in links (e.g. partner links like ?src=thaiger) and the Meta Pixel campaign tags · online paid orders · partners show from 0 before their first sale</div><div id="src"></div></div>
 <div class="card"><h2>Source detail</h2><div class="tw"><table id="srctab"></table></div><div class="hint" style="margin-top:10px">¹ Orders of 18–19 Dec, before per-channel link tracking was switched on, are attributed by purchase time and buyer list: Email = buyer is on the Daiku mailing list, LINE = bought minutes after the LINE broadcast, Meta Ads · Early Bird = bought while only the Early Bird Meta ads and page posts were running. From 20 Dec every ad, email and LINE link carries its own tag.</div></div></section>
 
@@ -385,7 +389,7 @@ const netOf=o=>o.paid/(1+VAT)-feeOf(o);
 const can=r=>!!(ME&&ME.can&&ME.can.includes(r)),SE=()=>!!D&&(can('seats')||can('vip')),OWN=()=>!!(ME&&ME.tier==='owner');
 
 // ---- state ----
-const PAGES=['overview','trends','analytics','orders','seatmap','checkin','pixel','promo','refunds','details'];
+const PAGES=['overview','trends','analytics','orders','seatmap','checkin','prices','pixel','promo','refunds','details'];
 let ROUTE={ev:null,pg:'home'},EVK='',EV=null,D=null,ME=null,TOKEN=localStorage.getItem('dses')||'',SEL=new Set(),LOST=[],busy=false,ALL={};
 let seats=[],byId={},ROOMX='',mapBuilt=false;
 // Only seats that exist on the event's seat map count. The Seats tab can keep old rows (e.g. Carols rows L-N, removed from the map)
@@ -422,12 +426,12 @@ function parseHash(){const h=location.hash.replace(/^#\/?/,'').split('/');if(h[0
 (function(){const q=new URLSearchParams(location.search).get('ev');if(q&&EVENTS[q]&&!location.hash)history.replaceState(null,'',location.pathname+'#/'+q+'/overview')})();
 const IC={all:'<path d="M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z"/>',overview:'<path d="M3 12l9-8 9 8M5 10v10h14V10"/>',trends:'<path d="M3 20h18M6 16v-4M11 16V8M16 16v-6M20 7l-5 3-4-3-5 4"/>',
  analytics:'<circle cx="12" cy="12" r="9"/><path d="M12 3v9l7 5"/>',orders:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6"/>',seatmap:'<path d="M5 11V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4M4 11h16v4H4zM6 15v4M18 15v4"/>',
- checkin:'<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2"/>',mkt:'<path d="M4 10v4h3l6 4V6L7 10zM17 9a4 4 0 0 1 0 6"/>',refunds:'<path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/>',details:'<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>'};
+ checkin:'<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2"/>',mkt:'<path d="M4 10v4h3l6 4V6L7 10zM17 9a4 4 0 0 1 0 6"/>',prices:'<path d="M20 12l-8 8-9-9V3h8zM7.5 7.5h.01"/>',refunds:'<path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/>',details:'<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>'};
 const ic=k=>'<svg viewBox="0 0 24 24">'+IC[k]+'</svg>';
 function side(){const e='#/'+EVK+'/',a=(pg,lab,icon,cls,soon)=>'<a href="'+e+pg+'" class="'+(ROUTE.pg===pg?'on ':'')+(cls||'')+(soon?' soon':'')+'">'+(icon?ic(icon):'')+lab+(soon?'<small>part 2</small>':'')+'</a>';
-  $('side').innerHTML='<div class="brand">OPERA SIAM</div><a href="#/">'+ic('all')+'All events</a><div class="sh">'+evTitle(EVK)+'</div>'+a('overview','Overview','overview')+a('trends','Sales trends','trends')+a('analytics','Analytics','analytics')+a('orders','Orders','orders')+a('seatmap','Seat map','seatmap')+a('checkin','Check-in / scan logs','checkin')+
+  $('side').innerHTML='<div class="brand">OPERA SIAM</div><a href="#/">'+ic('all')+'All events</a><div class="sh">'+evTitle(EVK)+'</div>'+a('overview','Overview','overview')+a('trends','Sales trends','trends')+a('analytics','Analytics','analytics')+a('orders','Orders','orders')+a('seatmap','Seat map','seatmap')+a('checkin','Check-in / scan logs','checkin')+a('prices','Ticket prices','prices')+
    '<div class="sh">Marketing tools</div>'+a('promo','Promo codes','mkt','sub',1)+a('pixel','Sales by source / Meta Pixel','mkt','sub')+(OWN()||can('audit')?'<div class="sh">Admin</div>'+(OWN()?'<a href="#/team">'+ic('details')+'Team &amp; permissions</a>':'')+(can('audit')?'<a href="#/audit">'+ic('orders')+'Audit log</a>':''):'')+'<div class="sh">Coming next</div>'+a('refunds','Refunds','refunds','',1)+a('details','Event details & page','details','',1)}
-function onRoute(){const r=parseHash();if(r.ev&&r.ev!==EVK){setEv(r.ev);SEL.clear();LOST=[];HIT.clear();admMsg='';D=ALL[r.ev]||null}ROUTE=r;
+function onRoute(){const r=parseHash();if(r.pg==='prices')PR=null;if(r.ev&&r.ev!==EVK){setEv(r.ev);SEL.clear();LOST=[];HIT.clear();admMsg='';D=ALL[r.ev]||null}ROUTE=r;
   document.body.classList.toggle('inev',!!r.ev);if(!r.ev)$('mapchk').hidden=true;document.querySelectorAll('.pg').forEach(p=>p.classList.toggle('on',p.id==='pg-'+r.pg));
   const slot=r.pg==='seatmap'?'sm':'ov';$(slot+'-map').appendChild($('mapcard'));$(slot+'-adm').appendChild($('adm'));
   if(r.ev){side();$('allord').href='#/'+EVK+'/orders'}window.scrollTo(0,0);
@@ -459,7 +463,7 @@ async function load(){const k=EVK;try{const d=await api('data',k);mapCheck(k,d.s
 async function loadAll(){try{const ks=Object.keys(EVENTS),r=await Promise.all(ks.map(k=>api('data',k).catch(e=>{if(e.message==='signin'||String(e.message).startsWith('notallowed'))throw e;return null})));if(!r.some(Boolean))throw new Error('no data');ks.forEach((k,i)=>{if(!r[i])return;mapCheck(k,r[i].seats);r[i].seats=onMap(k,r[i].seats);ALL[k]=r[i]});$('live').classList.remove('off');if(!ROUTE.ev)renderHome()}catch(e){if(signinErr(e))return;$('live').classList.add('off');$('upd').textContent='Could not load, retrying'}}
 setInterval(()=>{if(!ME||busy||document.visibilityState!=='visible'||ROUTE.pg==='team'||ROUTE.pg==='audit')return;ROUTE.ev?(D&&load()):loadAll()},60000);
 // ---- who is online now: ping every 60 s while the tab is visible ----
-let ONL=null;const PGL={home:'All events',overview:'Overview',trends:'Sales trends',analytics:'Analytics',orders:'Orders',seatmap:'Seat map',checkin:'Check-in',pixel:'Meta Pixel',promo:'Promo codes',refunds:'Refunds',details:'Event details',team:'Team & permissions',audit:'Audit log'};
+let ONL=null;const PGL={home:'All events',overview:'Overview',trends:'Sales trends',analytics:'Analytics',orders:'Orders',seatmap:'Seat map',checkin:'Check-in',prices:'Ticket prices',pixel:'Meta Pixel',promo:'Promo codes',refunds:'Refunds',details:'Event details',team:'Team & permissions',audit:'Audit log'};
 async function ping(){if(!ME||document.visibilityState!=='visible')return;try{ONL=await api('ping',{ev:ROUTE.ev||'',pg:ROUTE.pg||'home'});drawOnl()}catch(e){}}
 function drawOnl(){const w=$('onw');if(!ONL||!ONL.length){w.hidden=true;return}w.hidden=false;$('onn').textContent=ONL.length+' online';
   $('onp').innerHTML='<h4>Signed in now</h4>'+ONL.map(o=>{const me=ME&&o.email===ME.email,where=(o.ev&&EVENTS[o.ev]?EVENTS[o.ev].en+' · ':'')+(PGL[o.pg]||o.pg||'');
@@ -516,7 +520,7 @@ function render(){if(!D||!ROUTE.ev)return;drawChk();derive();const admin=SE();do
   const P=ROUTE.pg;
   if(P==='overview'){overview(admin)}else if(P==='seatmap'){drawMap(SE());adminPanel(SE(),true);smLive()}
   else if(P==='trends')trends();else if(P==='analytics')analytics(admin);else if(P==='orders')ordersPage(admin);else if(P==='checkin')checkin();
-  else if(P==='pixel')pixel();else if(P==='promo')promo();else if(P==='refunds')soon('refsoon');else if(P==='details')soon('detsoon')}
+  else if(P==='prices'){if(!PR||PRK!==EVK)pricesPage()}else if(P==='pixel')pixel();else if(P==='promo')promo();else if(P==='refunds')soon('refsoon');else if(P==='details')soon('detsoon')}
 function overview(admin){const today=dkey(D.now),yest=dkey(new Date(new Date(D.now).getTime()-864e5));
   ring();const m=M.mon,comp=M.cnt('kc'),vipv=M.cnt('kv');
   const potential=seats.reduce((a,s)=>a+EV.zones[s.p].full,0)/(1+VAT)*(1-FEE.beam);
@@ -690,6 +694,34 @@ const SOON={promosoon:['Promo code manager (part 2)',['Groups and code list with
  detsoon:['Event details & sales-page editor (part 2)',['Fixed boxes, each with its own Edit: poster (fixed size and ratio), date/time/venue, promo text…','Preview of the real page before anything goes live','Owner level (you + one more) can change theme, layout and poster size; other admins can only swap text and the poster image','Every edit saved in the audit log (who, what, when); you choose each e-mail’s rights'],'Changes the public sales page, so nothing goes live without your OK.']};
 function soon(id){const s=SOON[id];$(id).innerHTML='<h2>'+s[0]+'</h2><ul>'+s[1].map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><div class="hint" style="margin:8px 0 0">'+esc(s[2])+'</div>'}
 
+// ---- Ticket prices: editable while draft, locked for good after the first sale / publish / ads ----
+let PR=null,PRK='',PCONF='';
+let PRB=0;async function pricesPage(){if(PRB)return;if(PRK!==EVK){PR=null;PCONF=''}PRK=EVK;if(!PR)$('ptab').innerHTML='<tr><td class="empty">Loading…</td></tr>';
+  PRB=1;try{const r=await api('prices',EVK);if(PRK!==EVK)return;PR=r;drawPrices()}catch(e){if(!signinErr(e))$('ptab').innerHTML='<tr><td class="empty">'+esc(errText(e.message))+'</td></tr>'}finally{PRB=0}}
+const pmsg=(m,err)=>{$('pmsg').textContent=m||'';$('pmsg').style.color=err?'#f3b4ae':'#f0d38c'};
+function drawPrices(){const P=PR,ed=P.canEdit,L=P.lock,eb=P.zones.some(z=>z.eb);
+  $('plock').innerHTML=L?'<div class="plk on">🔒 <b>Prices are locked</b> · '+esc(L.why)+(L.extra?' ('+esc(L.extra)+')':'')+' · '+dfmt(L.at)+' '+tfmt(L.at)+(L.by&&L.by!=='system'?' by '+esc(L.by):'')+'<br><small>Prices can no longer be changed here, so every buyer pays the price that was advertised.</small></div>'
+   :'<div class="plk">✏️ <b>Draft · prices can still change</b>'+(ed?'':' · your account can only view them (ask Nath for the Prices right)')+'</div>';
+  const inp=(z,f,v)=>ed?'<input type="number" min="1" step="10" inputmode="numeric" data-z="'+esc(z)+'" data-f="'+f+'" value="'+(v==null?'':v)+'"'+(f==='eb'?' placeholder="none"':'')+'>':(v==null?'<span style="color:var(--mute)">–</span>':B(v));
+  $('ptab').innerHTML='<tr><th>Zone</th><th class="r">Regular price</th><th class="r">Early Bird price</th></tr>'+P.zones.map(z=>'<tr><td><b>'+esc(z.name)+'</b></td><td class="r">'+inp(z.id,'full',z.full)+'</td><td class="r">'+inp(z.id,'eb',z.eb)+'</td></tr>').join('');
+  const until=P.ebUntil?String(P.ebUntil).slice(0,10):'';
+  $('pfoot').innerHTML='<div class="prow">Early Bird until (last day): '+(ed?'<input type="date" id="pun" value="'+esc(until)+'">':'<b>'+(until?esc(dfmt(P.ebUntil)):'–')+'</b>')+'<small>Early Bird shows only for zones with an Early Bird price</small></div>'+
+   (ed?'<div class="prow"><button class="p" id="psave">Save prices</button></div><div class="prow plkb"><span>Already selling or advertising? Lock the prices now (cannot be undone):</span>'+
+     (PCONF?'<b>Lock prices for good ('+(PCONF==='published'?'Published':'Ads are out')+')?</b><button class="p" id="pyes">Yes, lock</button><button id="pno">Cancel</button>':'<button id="plpub">Published / on sale</button><button id="plads">Ads are out</button>')+'</div>':'');
+  if(!ed)return;
+  $('psave').onclick=savePrices;
+  if(PCONF){$('pyes').onclick=()=>lockPrices(PCONF);$('pno').onclick=()=>{PCONF='';drawPrices()}}else{$('plpub').onclick=()=>{PCONF='published';drawPrices()};$('plads').onclick=()=>{PCONF='ads';drawPrices()}}}
+async function savePrices(){const v={};$('ptab').querySelectorAll('input[data-z]').forEach(i=>{(v[i.dataset.z]=v[i.dataset.z]||{})[i.dataset.f]=i.value.trim()});
+  const zones=PR.zones.map(z=>({id:z.id,name:z.name,full:Number(v[z.id].full),eb:v[z.id].eb===''?'':Number(v[z.id].eb)}));
+  const bad=zones.find(z=>!(z.full>0)),beb=zones.find(z=>z.eb!==''&&!(z.eb>0&&z.eb<z.full));
+  if(bad)return pmsg('Please enter a regular price for '+bad.name,1);if(beb)return pmsg('Early Bird for '+beb.name+' must be lower than its regular price',1);
+  const d=$('pun').value,until=d?d+'T23:59:59+07:00':'';
+  if(zones.some(z=>z.eb!=='')&&!until)return pmsg('Please choose the last day of Early Bird',1);
+  $('psave').disabled=true;pmsg('Saving…');
+  try{PR=await api('priceSave',EVK,{zones,ebUntil:until});drawPrices();pmsg('Saved · the sales page uses these prices from now on')}
+  catch(e){if(signinErr(e))return;if(e.message==='pricelocked'){pmsg('Not saved: prices are locked because a ticket was just sold',1);pricesPage()}else{pmsg(e.message==='badprice'?'Please check the prices':e.message==='badeb'?'Early Bird must be lower than the regular price':errText(e.message),1);$('psave').disabled=false}}}
+async function lockPrices(why){PCONF='';try{PR=await api('priceLock',EVK,why);drawPrices();pmsg('Prices locked')}catch(e){if(!signinErr(e)){pmsg(errText(e.message),1);drawPrices()}}}
+
 // ---- Seat map page ----
 function smLive(){$('smlive').innerHTML='<span class="live2"><span class="live"></span>Refreshing every '+FAST/1000+' s while this page is open · last check '+tfmt(lastSeatCheck||D.now,1)+'</span>';
   const c=k=>M.cnt(k);$('smcnt').innerHTML=hb([['Free',c('k0'),0,'#8a93ad'],['Sold',c('k2'),0,'var(--zB)'],['Comps / VIP',c('kc')+c('kv'),0,'var(--vip)'],['Held',c('k3'),0,'var(--res)'],['Checking out',c('k1'),0,'var(--held)']])}
@@ -726,7 +758,7 @@ function editVip(id){const v=D.vip.find(x=>x.id===id);if(!v)return;$('vdt').text
 function editOther(){const o=D.other||{};$('olab').value=o.label||'Ticketmelon (phase 1)';$('ogross').value=o.gross||'';$('ofee').value=o.fee||'';$('ogw').value=o.gw||'';$('onote').value=o.note||'';
   $('odlg').onclose=async()=>{if($('odlg').returnValue!=='ok')return;try{D.other=await api('otherRev',EVK,{label:$('olab').value,gross:Number($('ogross').value)||0,fee:Number($('ofee').value)||0,gw:Number($('ogw').value)||0,note:$('onote').value});render()}catch(e){alert(errText(e.message))}};$('odlg').returnValue='';$('odlg').showModal()}
 // ---- Team & permissions (owners) ----
-const RN={seats:['Hold seats','hold / release'],vip:['VIP & comps','record guests'],contacts:['Contacts','buyer e-mail, phone'],export:['Export','download lists'],audit:['Audit log','see all changes'],prices:['Prices','part 2'],promo:['Promo codes','part 2'],refunds:['Refunds','part 2'],page:['Page text','part 2: swap text & poster'],layout:['Theme & layout','owners only']};
+const RN={seats:['Hold seats','hold / release'],vip:['VIP & comps','record guests'],contacts:['Contacts','buyer e-mail, phone'],export:['Export','download lists'],audit:['Audit log','see all changes'],prices:['Prices','edit while draft'],promo:['Promo codes','part 2'],refunds:['Refunds','part 2'],page:['Page text','part 2: swap text & poster'],layout:['Theme & layout','owners only']};
 const ADMIN_DEF=['seats','vip','contacts','export','audit'];let TEAM=null;
 async function teamPage(){$('evname').textContent='Team & permissions';document.body.classList.remove('fd');$('evsub').textContent='Who can sign in, and what each person may do';hdr();
   if(!OWN()){$('ttab').innerHTML='<tr><td class="empty">Only owners can change people’s rights.</td></tr>';return}

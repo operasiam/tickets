@@ -422,6 +422,7 @@ const bulkNext=n=>{let nx=null;for(const b of BK())if(n<b[0])nx=b;return nx};
 const bulkMsg=n=>{const p=bulkP(n),nx=bulkNext(n);let m=p?'✓ ส่วนลดกลุ่ม / Group '+p+'% ทุกใบ / '+p+'% off all seats':'';if(nx&&n>0&&nx[0]-n<=(nx[0]>=8?2:1)){const k=nx[0]-n;m+=(m?'<br>':'')+'เพิ่มอีก '+k+' ที่นั่ง ลด '+nx[1]+'% ทุกใบ / +'+k+' seat'+(k>1?'s':'')+' = '+nx[1]+'% off'}return m};
 /* ใส่ URL /exec ของ Apps Script ระบบจองของ Fidelio ตรงนี้เมื่อพร้อมเปิดขาย · ว่างไว้ = ยังไม่เปิดขาย (ดูผังได้ จองไม่ได้) */
 const API='';
+const DASH='https://script.google.com/macros/s/AKfycbwSObzNcreDV9Mj5humnfDqxCDrqDakcO67QftVZsAdIV7RddjEcHN_kf9wqjtNpLb5/exec'; // แดชบอร์ด: อ่านราคาร่าง (pubPrices)
 const run=async(fn,...a)=>{const r=await fetch(API+'?api='+fn+'&a='+encodeURIComponent(JSON.stringify(a))+'&_='+Date.now(),{credentials:'omit',cache:'no-store'});const j=await r.json();if(!j.ok)throw new Error(j.error);return j.result};
 
 let h=MAPBG;
@@ -532,7 +533,12 @@ $('pf').onsubmit=async e=>{e.preventDefault();const pin=$('pp').value.trim();$('
 
 (()=>{const g=document.getElementById('burst');if(!g)return;let h='',r=Math.random;const cx=300,cy=230;for(let i=0;i<120;i++){const a=2*Math.PI*i/120+(r()-.5)*.016,L=330+r()*230,r0=4+r()*10;h+='<line x1="'+(cx+r0*Math.cos(a)).toFixed(1)+'" y1="'+(cy+r0*Math.sin(a)).toFixed(1)+'" x2="'+(cx+L*Math.cos(a)).toFixed(1)+'" y2="'+(cy+L*Math.sin(a)).toFixed(1)+'" stroke="#348dcc" stroke-opacity=".45" stroke-width="'+(.45+r()*.35).toFixed(2)+'"/>'}g.innerHTML=h})();const fitL=()=>{const l=document.querySelector('.lede'),b=document.getElementById('burst');if(!l||!b)return;l.style.marginTop='';const m=parseFloat(getComputedStyle(l).marginTop)||0,d=b.getBoundingClientRect().bottom-l.getBoundingClientRect().top;if(d>0)l.style.marginTop=(m+d+12)+'px'};addEventListener('load',fitL);addEventListener('resize',fitL);document.fonts&&document.fonts.ready.then(fitL);fitL();
 applyLang();
-if(!API){CF=Object.assign({closed:true},DRAFT);$('soon').hidden=false;$('ld').hidden=true;$('go').disabled=true;$('go').textContent='ยังไม่เปิดขาย / Not on sale yet';$('go').removeAttribute('data-i');applyLang();}
+if(!API){CF=Object.assign({closed:true},DRAFT);$('soon').hidden=false;$('ld').hidden=true;$('go').disabled=true;$('go').textContent='ยังไม่เปิดขาย / Not on sale yet';$('go').removeAttribute('data-i');applyLang();
+  // ราคาร่างล่าสุดจากหน้า "Ticket prices" ในแดชบอร์ด (แก้ได้ตอนยังเป็นดราฟ) · ถ้าโหลดไม่ได้ใช้ ZONES ด้านบน
+  fetch(DASH,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({api:'pubPrices',a:['fidelio2027']})}).then(r=>r.json()).then(j=>{if(!j.ok||!CF||!CF.closed)return;
+    const eo=j.result.ebUntil&&Date.now()<=Date.parse(j.result.ebUntil);let any=false;
+    j.result.zones.forEach(z=>{const Z=CF.zones[z.id];if(!Z||!(z.full>0))return;const e=eo&&z.eb>0&&z.eb<z.full;any=any||e;CF.zones[z.id]={name:z.name||Z.name,full:z.full,price:e?z.eb:z.full}});
+    CF.early=any;applyLang()}).catch(()=>{});}
 else run('getConfig').then(c=>{CF=c;setTimeout(resumeBeam,300);$('tst').hidden=!c.test;$('eb').hidden=!c.early;applyLang();refresh();setInterval(refresh,15000)}).catch(()=>{$('ld').textContent=t('cfgfail')});
 }
 </script>
