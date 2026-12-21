@@ -84,9 +84,12 @@ button{cursor:pointer}button:hover{border-color:#e6a68b}button:disabled{opacity:
 svg text{font-family:inherit}
 .axis text{fill:var(--mute);font-size:11px}
 .gridl{stroke:#f1ece5;stroke-width:1}
-.srcrow{display:grid;grid-template-columns:150px 1fr 96px;gap:10px;align-items:center;padding:5px 0;font-size:14px}
+.srcrow{display:grid;grid-template-columns:minmax(150px,230px) 1fr 96px;gap:10px;align-items:center;padding:5px 0;font-size:14px}
 .srcrow .b{height:14px;border-radius:0 4px 4px 0;background:var(--zB);min-width:2px}
 .srcrow .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink2)}
+.srcg{display:flex;justify-content:space-between;margin:12px 0 2px;padding-top:8px;border-top:1px solid var(--line,#ece6dc);font-size:12.5px;font-weight:700;color:var(--ink);text-transform:uppercase;letter-spacing:.04em}.srcg:first-child{margin-top:0;border-top:0;padding-top:0}.srcg span{color:var(--ink2);text-transform:none;letter-spacing:0}
+.srcrow.in>span:first-child{padding-left:12px}.srcrow.ad .b{background:var(--acc)}
+#srctab tr.grp td{background:#f6f1ea;font-weight:700}#srctab tr.in td:first-child{padding-left:22px}
 .tw{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:13.5px}
 th{color:var(--mute);font-weight:500;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -310,7 +313,7 @@ a{color:var(--acc)}
 </section>
 
 <section class="pg" id="pg-pixel"><div class="card" style="margin-bottom:14px"><h2>Sales by source</h2><div class="hint">From the ?src= tag in links (e.g. partner links like ?src=thaiger) and the Meta Pixel campaign tags · online paid orders · partners show from 0 before their first sale</div><div id="src"></div></div>
-<div class="card"><h2>Source detail</h2><div class="tw"><table id="srctab"></table></div><div class="hint" style="margin-top:10px">¹ Orders of 18–19 Dec, before per-channel link tracking was switched on, are attributed by purchase time and buyer list: Email = buyer is on the Daiku mailing list, LINE = bought minutes after the LINE broadcast, Meta Ads · Early Bird = bought while only the Early Bird Meta ads and page posts were running. From 20 Dec every ad, email and LINE link carries its own tag.</div></div></section>
+<div class="card"><h2>Source detail</h2><div class="tw"><table id="srctab"></table></div><div class="hint" style="margin-top:10px">¹ Orders of 18–19 Dec, before per-channel link tracking was switched on, are attributed by purchase time and buyer list: Email = buyer is on the Daiku mailing list, LINE = bought minutes after the LINE broadcast, Meta ad · Early Bird = bought while only the Early Bird Meta ads and page posts were running. From 20 Dec every ad, email and LINE link carries its own tag.</div></div></section>
 
 <section class="pg" id="pg-promo"><div class="card" style="margin-bottom:14px"><h2>Codes used so far</h2><div class="hint">Read from orders. Creating codes here comes in part 2.</div><div class="tw"><table id="codetab"></table></div></div><div class="soonbox" id="promosoon"></div></section>
 <section class="pg" id="pg-refunds"><div class="soonbox" id="refsoon"></div></section>
@@ -394,7 +397,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const B=n=>'฿'+Math.round(n).toLocaleString('en-US');
 const B2=n=>'฿'+(Math.round(n*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-const SRCN={fb:'Facebook',ig:'Instagram',tt:'TikTok',line:'LINE',direct:'Direct',email:'Email',ad1:'Meta Ad 1',ad2:'Meta Ad 2','meta-earlybird':'Meta Ads · Early Bird ¹',facebook:'Facebook / Instagram (link or ad, untagged)','line-app':'LINE (untagged link)','meta-bytime':'Meta Ads · Early Bird ¹','meta-ny27-1':'Meta ad · NY27-1 Warm','meta-ny27-2':'Meta ad · NY27-2 Expats EN','meta-ny27-3':'Meta ad · NY27-3 Family','email-daiku':'Email (Daiku list) ¹','line-bytime':'LINE broadcast ¹',thaiger:'The Thaiger',mailing:'Mailing list (Somtow)','line-oa':'LINE Official Account'};
+const SRCN={fb:'Facebook',ig:'Instagram',tt:'TikTok',line:'LINE',direct:'Direct',email:'Email',ad1:'Meta Ad 1',ad2:'Meta Ad 2','meta-earlybird':'Meta ad · Early Bird ¹',facebook:'Facebook / Instagram (link or ad, untagged)','line-app':'LINE (untagged link)','meta-bytime':'Meta ad · Early Bird ¹','meta-ny27-1':'Meta ad · NY27-1 Warm','meta-ny27-2':'Meta ad · NY27-2 Expats EN','meta-ny27-3':'Meta ad · NY27-3 Family','email-daiku':'Email (Daiku list) ¹','line-bytime':'LINE broadcast ¹',thaiger:'The Thaiger',mailing:'Mailing list (Somtow)','line-oa':'LINE Official Account'};
 // partner links per event: always listed on Sales by source, even at 0
 const PARTNERS={nyc2027:['thaiger','mailing'],carols2026:['line-oa']};
 const srcName=x=>{x=String(x||'').trim();if(!x||/^ตรง/.test(x))return 'Direct';const k=x.toLowerCase();if(SRCN[k])return SRCN[k];const m=k.match(/^([a-z]+?)(\d+)$/);if(m&&SRCN[m[1]])return SRCN[m[1]]+' '+m[2];return x};
@@ -708,10 +711,18 @@ function checkin(){const X=D.tix||{valid:0,inn:0,last:'',scans:[]},pc=X.valid?Ma
 $('ciq').oninput=()=>{if(D)checkin()};
 
 // ---- Marketing tools ----
+// Sales by source order (Nath Dec 22): every paid ad together first (Meta ads, then other paid ads), then Somtow's mailing list, then the Daiku email list, then the rest
+const SRC_ADS=['The Thaiger'],srcGrp=k=>/^Meta ad/i.test(k)?0:SRC_ADS.includes(k)?1:k==='Mailing list (Somtow)'?2:/^Email \(Daiku/.test(k)?3:4;
 function pixel(){const by={};(PARTNERS[EVK]||[]).forEach(k=>{by[srcName(k)]={r:0,s:0,o:0}});M.paidO.forEach(o=>{const k=srcName(o.src);by[k]=by[k]||{r:0,s:0,o:0};by[k].r+=o.paid;by[k].s+=o.seats.length;by[k].o++});
-  const a=Object.entries(by).sort((x,y)=>y[1].r-x[1].r);if(!a.length){$('src').innerHTML='<div class="empty">No orders yet</div>';$('srctab').innerHTML='';return}const mx=a[0][1].r||1;
-  $('src').innerHTML=a.map(([k,v])=>'<div class="srcrow"><span>'+esc(k)+'</span><div class="b" style="width:'+(v.r/mx*100)+'%"></div><span class="n">'+B(v.r)+'</span></div>').join('');
-  $('srctab').innerHTML='<tr><th>Source</th><th class="r">Orders</th><th class="r">Seats</th><th class="r">Revenue</th><th class="r">Share</th></tr>'+a.map(([k,v])=>'<tr><td>'+esc(k)+'</td><td class="r">'+v.o+'</td><td class="r">'+v.s+'</td><td class="r">'+B(v.r)+'</td><td class="r">'+Math.round(v.r/Math.max(1,M.online)*100)+'%</td></tr>').join('')}
+  const a=Object.entries(by).sort((x,y)=>srcGrp(x[0])-srcGrp(y[0])||y[1].r-x[1].r);if(!a.length){$('src').innerHTML='<div class="empty">No orders yet</div>';$('srctab').innerHTML='';return}const mx=Math.max(1,...a.map(x=>x[1].r));
+  const sum=L=>L.reduce((t,[,v])=>({r:t.r+v.r,s:t.s+v.s,o:t.o+v.o}),{r:0,s:0,o:0}),ads=a.filter(x=>srcGrp(x[0])<2),oth=a.filter(x=>srcGrp(x[0])===4),mid=a.filter(x=>srcGrp(x[0])===2||srcGrp(x[0])===3);
+  const pct=v=>Math.round(v.r/Math.max(1,M.online)*100)+'%';
+  const bar=([k,v],c)=>'<div class="srcrow'+c+'"><span>'+esc(k)+'</span><div class="b" style="width:'+(v.r/mx*100)+'%"></div><span class="n">'+B(v.r)+'</span></div>';
+  const head=(t,L)=>{const v=sum(L);return '<div class="srcg">'+t+'<span>'+B(v.r)+' · '+pct(v)+'</span></div>'};
+  const tr=([k,v],c)=>'<tr'+(c?' class="'+c+'"':'')+'><td>'+esc(k)+'</td><td class="r">'+v.o+'</td><td class="r">'+v.s+'</td><td class="r">'+B(v.r)+'</td><td class="r">'+pct(v)+'</td></tr>';
+  $('src').innerHTML=(ads.length?head('Ads',ads)+ads.map(x=>bar(x,' in ad')).join(''):'')+(mid.length?head('Email lists',mid)+mid.map(x=>bar(x,' in')).join(''):'')+(oth.length?head('Other channels',oth)+oth.map(x=>bar(x,' in')).join(''):'');
+  $('srctab').innerHTML='<tr><th>Source</th><th class="r">Orders</th><th class="r">Seats</th><th class="r">Revenue</th><th class="r">Share</th></tr>'+
+   (ads.length?tr(['Ads (total)',sum(ads)],'grp')+ads.map(x=>tr(x,'in')).join(''):'')+(mid.length?tr(['Email lists (total)',sum(mid)],'grp')+mid.map(x=>tr(x,'in')).join(''):'')+(oth.length?tr(['Other channels (total)',sum(oth)],'grp')+oth.map(x=>tr(x,'in')).join(''):'')}
 function promo(){const cd={};M.O.filter(o=>o.code).forEach(o=>{const c=cd[o.code]=cd[o.code]||{n:0,s:0,d:0,last:''};c.n++;c.s+=o.seats.length;c.d+=o.disc||Math.max(0,o.full-o.paid);if(o.t>c.last)c.last=o.t});
   const ce=Object.entries(cd).sort((a,b)=>b[1].n-a[1].n);
   $('codetab').innerHTML=ce.length?'<tr><th>Code</th><th class="r">Orders</th><th class="r">Seats</th><th class="r">Discount given</th><th>Last used</th></tr>'+ce.map(([k,v])=>'<tr><td><b>'+esc(k)+'</b></td><td class="r">'+v.n+'</td><td class="r">'+v.s+'</td><td class="r">'+B(v.d)+'</td><td>'+dfmt(v.last)+' '+tfmt(v.last)+'</td></tr>').join(''):'<tr><td class="empty">No codes used yet</td></tr>';soon('promosoon')}
