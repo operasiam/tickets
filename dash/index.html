@@ -529,7 +529,7 @@ function fastPoll(){clearTimeout(fastT);fastT=setTimeout(async()=>{
 const tt=$('tt');const tip=(e,h)=>{tt.innerHTML=h;tt.style.display='block';const x=Math.min(e.clientX+14,innerWidth-tt.offsetWidth-8),y=Math.min(e.clientY+14,innerHeight-tt.offsetHeight-8);tt.style.left=x+'px';tt.style.top=y+'px'};const untip=()=>tt.style.display='none';
 
 // ---- home: all events ----
-function evStatus(k,now){const e=EVENTS[k];if(Date.parse(e.show)<now)return ['past','Past event'];if(e.draft||(e.salesStart&&Date.parse(e.salesStart)>now))return ['draft','Draft · not live'];return ['pub','Published · on sale']}
+function evStatus(k,now){const e=EVENTS[k];if(CLOSED[k])return ['past','Sales closed'];if(Date.parse(e.show)<now)return ['past','Past event'];if(e.draft||(e.salesStart&&Date.parse(e.salesStart)>now))return ['draft','Draft · not live'];return ['pub','Published · on sale']}
 function quick(k,d){const e=EVENTS[k],ss=e.salesStart?Date.parse(e.salesStart):0;
   const OK=d.orders.filter(o=>o.ok&&!/ยกเลิก|หมดเวลา|cancel/i.test(o.st||'')),comp=new Set();OK.filter(o=>o.paid<=0).forEach(o=>o.seats.forEach(s=>comp.add(s)));
   // count as sold: paid, comps (฿0), VIP-tab guests and every held seat (Nath Dec 21: a held seat is a ฿0 sale)
@@ -757,6 +757,7 @@ const priceOf=id=>{const s=byId[id];if(!s)return 0;const z=EV.zones[s.p];if(DOOR
 // ---- door sales ----
 // Talks to the event's own booking script (booking/Door.gs): it holds the seat, asks Beam for the PromptPay QR and confirms the sale.
 const DOORAPI={carols2026:'https://script.google.com/macros/s/AKfycbztKgnRe7ZCsW8cfrecnD5VXZefJ4_XPF33wm9eVe5Yh5K3DGmlWZ3Yhb50Q0YZyxS-/exec'}; // add an event here once Door.gs is deployed in its booking project
+const CLOSED={carols2026:1}; // ticket sales closed: no door sales, holds or comps from here (the booking script refuses new orders too)
 const DOOR={info:null,err:'',free:false,code:'',pay:'qr',msg:'',bad:false,cur:null,at:0,busy:false,t:null};
 function doorReset(){Object.assign(DOOR,{info:null,err:'',free:false,code:'',pay:'qr',msg:'',bad:false,at:0})}
 async function doorApi(k,door,a){
@@ -769,6 +770,7 @@ function doorSum(ids){const base=ids.reduce((a,i)=>a+priceOf(i),0),n=ids.length;
   const I=DOOR.info||{codes:[],bulk:[]},c=I.codes.find(x=>x.code===DOOR.code),b=I.bulk.find(x=>n>=x[0]);let pct=c?c.pct:0,name=c?c.code:'';if(b&&!(c&&c.pct>=b[1])){pct=b[1];name='FAMILY '+b[1]+'%'}
   return {base,amt:base-Math.round(base*pct/100),name}}
 function doorPanel(){const p=$('door'),show=!!DOORAPI[EVK]&&can('vip')&&!!D;p.hidden=!show;if(!show)return;
+  if(CLOSED[EVK]){p.innerHTML='<h3>Door sales · ขายหน้างาน</h3><div class="hint">Ticket sales are closed · ปิดการขายบัตรแล้ว</div>';return}
   if(Date.now()-DOOR.at>60000)doorLoad();if(document.activeElement&&document.activeElement.id==='dcode')return; // don't redraw an open list
   const I=DOOR.info,ids=[...SEL].sort(),free=ids.filter(i=>M.kind[i]==='k0'),n=ids.length,max=I?I.max:10;
   if(I){const c=I.codes.find(x=>x.code===DOOR.code);if(DOOR.code&&(!c||(c.min&&n&&n<c.min)||(c.max&&n>c.max)))DOOR.code=''}
@@ -820,13 +822,14 @@ function adminPanel(admin,keep){doorPanel();const p=$('adm');p.hidden=!admin;if(
   // a seat someone else took while it was selected: flag it at once instead of dropping it silently
   const gone=[];for(const id of [...SEL])if(!['k0','k3','kv'].includes(M.kind[id])&&!(M.kind[id]==='kc'&&M.st[id]===3)){SEL.delete(id);gone.push(id)}
   if(gone.length&&!busy)LOST=[...new Set(LOST.concat(gone))];
-  const ids=[...SEL].sort(),free=ids.filter(id=>M.kind[id]==='k0'),held=ids.filter(id=>M.st[id]===3);
+  const ids=[...SEL].sort(),free=ids.filter(id=>M.kind[id]==='k0'),held=ids.filter(id=>M.st[id]===3),can1=!CLOSED[EVK]&&free.length&&free.length===ids.length;
   const vals=keep&&$('ag')?{g:$('ag').value,n:$('an').value,s:$('as').value,p:$('ap').value,no:$('ano').value}:{g:'',n:'',s:VST[0][0],p:'',no:''};
   p.innerHTML='<h3>'+(ROUTE.pg==='seatmap'?'Block mode':'Admin mode')+'</h3><div class="selp">'+(ids.length?ids.length+' seats selected: <b>'+esc(rng(ids))+'</b> <button class="vedit" id="aclr">Clear</button>':'No seats selected')+'</div>'+
    (LOST.length?'<div class="msg warn">Just taken by a customer, removed from your selection: '+esc(rng(LOST))+'</div>':'')+
    '<div class="row"><input id="ag" placeholder="Group, e.g. Somtow Guests, Sponsor" maxlength="80"><input id="an" placeholder="Guest name" maxlength="120"></div>'+
    '<div class="row"><select id="as">'+VST.slice(0,3).map(v=>'<option value="'+v[0]+'">'+v[1]+'</option>').join('')+'</select><input id="ap" type="number" min="0" step="50" placeholder="Price per seat (THB)"><input id="ano" placeholder="Note" maxlength="500" style="flex:2"></div>'+
-   '<div class="row">'+(can('vip')?'<button class="g" id="bvip" '+(free.length&&free.length===ids.length?'':'disabled')+'>Save VIP / comp</button>':'')+(can('seats')?'<button class="p" id="bhold" '+(free.length&&free.length===ids.length?'':'disabled')+'>Hold seats</button><button id="brel" '+(held.length&&held.length===ids.length?'':'disabled')+'>Release to sale</button>':'')+'</div>'+
+   '<div class="row">'+(can('vip')?'<button class="g" id="bvip" '+(can1?'':'disabled')+'>Save VIP / comp</button>':'')+(can('seats')?'<button class="p" id="bhold" '+(can1?'':'disabled')+'>Hold seats</button><button id="brel" '+(held.length&&held.length===ids.length?'':'disabled')+'>Release to sale</button>':'')+'</div>'+
+   (CLOSED[EVK]?'<div class="hint">Ticket sales are closed · ปิดการขายบัตรแล้ว</div>':'')+
    (admMsg?'<div class="msg'+(admErr?' err':'')+'">'+esc(admMsg)+'</div>':'')+
    (ROUTE.pg==='seatmap'?'<div class="hint" style="margin:8px 0 0">Seats are checked live every '+FAST/1000+' s while you select. When you save, each seat is saved on its own: free ones are held and any a customer took meanwhile are listed, never lost silently.</div>':'');
   $('ag').value=vals.g;$('an').value=vals.n;$('as').value=vals.s;$('ap').value=vals.p;$('ano').value=vals.no;

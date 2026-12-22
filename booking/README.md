@@ -17,3 +17,6 @@ Script Properties (optional): `DOOR_EMAIL` = where this event's QR codes and tic
 `DOOR_INVOICE` = `1` to issue the abbreviated tax invoice at the sale.
 
 Test: `node booking/test/door.test.js`
+
+Closing an event's sales: `const SALES_CLOSED = true;` in Code.gs (checked first in `hold`, returned as `ended` by `getConfig`, and checked in `doorSale_`),
+then deploy a new version. Orders already waiting for payment can still be paid. Also set `ENDED` in the sales page and add the event to `CLOSED` in `dash/index.html`.
