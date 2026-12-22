@@ -58,6 +58,7 @@ button{cursor:pointer}button:hover{border-color:#e6a68b}button:disabled{opacity:
 .seat.k0 text{fill:#6e665b}.seat.kc text,.seat.kv text{fill:#111}.seat.sel text{fill:#032b13}
 .seat.hit .ch{fill:#ffe066!important;stroke:#fff;stroke-width:1.6;transform:scale(1.5);transform-box:fill-box;transform-origin:center}.seat.hit text{fill:#111}
 .adm{position:sticky;top:10px;z-index:2}
+.adm.door,.adm:has(+.door:not([hidden])){position:static} /* two sticky boxes would cover each other */
 @media(max-width:1000px){.maprow{grid-template-columns:1fr}.mtools{flex-wrap:wrap}.adm{position:static}}
 .seat .ch{stroke-width:0}
 .seat.k0 .ch{fill:none;stroke-width:1.1}
@@ -379,7 +380,7 @@ const EVENTS={nyc2027:{
   zones:{3:{en:'Zone A',full:1500,eb:1250,c:'var(--zA)'},1:{en:'Zone B',full:1200,eb:1000,c:'var(--zB)'},2:{en:'Zone C',full:900,eb:750,c:'var(--zC)'}}
 },
 carols2026:{
-  en:'Carols & Kings',subEn:'Mon 22 Dec 2026 · 7:00 PM · Banyan Tree Bangkok, 10th floor',
+  en:'Carols & Kings',subEn:'Tue 22 Dec 2026 · 7:00 PM · Banyan Tree Bangkok, 10th floor',
   poster:'https://tm-prod-event-files-v3.ticketmelon.com/b561b769cd2f11f1922201117567899b/poster/2b673e19f53611f1911101117567899b.png',
   show:'2026-12-22T19:00:00+07:00',sheetName:'จองบัตร Carols and Kings 2026 (เฟส 2)',noEB:true,vb:'2 184 584 813',
   noteEn:'Revenue counts this system only (phase-2 online + VIP & comps tab) · Ticketmelon sales not included, but their seats show on the map',
@@ -419,6 +420,7 @@ const srcName=x=>{x=String(x||'').trim();if(!x||/^ตรง/.test(x))return 'Dir
 const VST=[['บัตรเชิญ (ฟรี)','Complimentary'],['จ่ายหน้างาน','Pay at door'],['จ่ายแล้ว','Paid'],['ยกเลิก','Cancelled']];
 const vst=s=>{const r=VST.find(v=>v[0]===s);return r?r[1]:s};
 const dkey=d=>new Date(d).toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'});
+const daysTo=(show,now)=>Math.round((Date.parse(dkey(show))-Date.parse(dkey(now)))/864e5); // calendar days in Bangkok: 0 on show day
 const dfmt=(d,o)=>new Date(d).toLocaleDateString('en-GB',Object.assign({timeZone:'Asia/Bangkok',day:'numeric',month:'short'},o||{}));
 const tfmt=(d,s)=>new Date(d).toLocaleTimeString('en-GB',Object.assign({timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit'},s?{second:'2-digit'}:{}));
 const DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -535,8 +537,8 @@ function quick(k,d){const e=EVENTS[k],ss=e.salesStart?Date.parse(e.salesStart):0
   return {sold,cap:d.seats.length,m:money(paidO,vp,d.other)}}
 function renderHome(){$('evname').textContent='All events';document.body.classList.remove('fd');$('evsub').textContent='Choose an event to see its dashboard';hdr();
   const now=ALL[Object.keys(ALL)[0]]?Date.parse(ALL[Object.keys(ALL)[0]].now):Date.now(),ks=Object.keys(EVENTS).sort((a,b)=>{const pa=Date.parse(EVENTS[a].show)<now,pb=Date.parse(EVENTS[b].show)<now;return pa!==pb?(pa?1:-1):(pa?Date.parse(EVENTS[b].show)-Date.parse(EVENTS[a].show):Date.parse(EVENTS[a].show)-Date.parse(EVENTS[b].show))});
-  $('evs').innerHTML=ks.map(k=>{const e=EVENTS[k],[c,lab]=evStatus(k,now),q=ALL[k]?quick(k,ALL[k]):null,dl=Math.ceil((Date.parse(e.show)-now)/864e5);
-   return '<a class="evc" href="#/'+k+'/overview"><div class="po'+(e.poster?' has':'')+'"><div class="ph">'+esc(e.en)+'</div>'+(e.poster?'<img alt="" src="'+esc(e.poster)+'" onerror="this.parentNode.classList.remove(\'has\');this.remove()">':'')+'<span class="badge '+c+'">'+lab+'</span></div><div class="bd"><h3>'+evTitle(k)+'</h3><div class="m">'+esc(e.subEn)+'</div>'+(dl>0?'<div class="m" style="color:var(--acc)">'+dl+' days to go</div>':'')+
+  $('evs').innerHTML=ks.map(k=>{const e=EVENTS[k],[c,lab]=evStatus(k,now),q=ALL[k]?quick(k,ALL[k]):null,dl=daysTo(e.show,now);
+   return '<a class="evc" href="#/'+k+'/overview"><div class="po'+(e.poster?' has':'')+'"><div class="ph">'+esc(e.en)+'</div>'+(e.poster?'<img alt="" src="'+esc(e.poster)+'" onerror="this.parentNode.classList.remove(\'has\');this.remove()">':'')+'<span class="badge '+c+'">'+lab+'</span></div><div class="bd"><h3>'+evTitle(k)+'</h3><div class="m">'+esc(e.subEn)+'</div>'+(dl>0?'<div class="m" style="color:var(--acc)">'+dl+(dl>1?' days':' day')+' to go</div>':'')+
     '<div class="st">'+(q?'<div><b>'+q.sold+'</b><small style="color:var(--ink2)"> / '+q.cap+'</small><span>seats sold</span></div><div><b>'+B(q.m.net)+'</b><span>after deductions (est.)</span></div><div style="margin-left:auto;text-align:right"><b>'+Math.round(q.sold/q.cap*100)+'%</b><span>sold</span></div>':'<div class="m">Loading…</div>')+'</div></div></a>'}).join('')}
 function hdr(){const admin=ME&&ME.role==='admin';$('role').textContent=(OWN()?'Owner':admin?'Admin':'View only')+' · '+(ME?ME.email:'');$('hhome').hidden=!ROUTE.ev&&ROUTE.pg==='home';const su=ROUTE.ev&&PAGEURL[ROUTE.ev];$('hsale').hidden=!su;if(su)$('hsale').href=new URL(su,location.href).href;$('hteam').hidden=!(OWN()&&!ROUTE.ev);$('haudit').hidden=!(can('audit')&&!ROUTE.ev);$('role').className='pill'+(admin?' adm':'');
   const d=ROUTE.ev?D:ALL[Object.keys(ALL)[0]];if(d)$('upd').textContent='Updated '+tfmt(d.now)+' · every 60 s'}
@@ -558,8 +560,8 @@ function derive(){const st={},bk={};D.seats.forEach(([id,s,b])=>{st[id]=s;bk[id]
 
 // ---- render ----
 function render(){if(!D||!ROUTE.ev)return;drawChk();derive();const admin=SE();document.body.classList.toggle('adm-on',admin);
-  $('evname').innerHTML=evTitle(EVK);document.body.classList.toggle('fd',EVK==='fidelio2027');const dl=Math.ceil((new Date(EV.show)-new Date(D.now))/864e5);
-  $('evsub').textContent=EV.subEn+' · '+(dl>0?dl+' days to show':dl===0?'show day':'past event');hdr();
+  $('evname').innerHTML=evTitle(EVK);document.body.classList.toggle('fd',EVK==='fidelio2027');const dl=daysTo(EV.show,D.now);
+  $('evsub').textContent=EV.subEn+' · '+(dl>0?dl+(dl>1?' days':' day')+' to show':dl===0?'show day':'past event');hdr();
   const P=ROUTE.pg;
   if(P==='overview'){overview(admin)}else if(P==='seatmap'){drawMap(SE());adminPanel(SE(),true);smLive()}
   else if(P==='trends')trends();else if(P==='analytics')analytics(admin);else if(P==='orders')ordersPage(admin);else if(P==='checkin')checkin();
