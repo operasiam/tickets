@@ -81,6 +81,7 @@ function doorOnline_(pay) { return pay === DOOR.PAY.qr || pay === DOOR.PAY.link;
 
 /** p: {seats, free, code, pay: 'qr' | 'card' | 'cash', expect: total shown on screen, rid: id of this click} */
 function doorSale_(p, user) {
+  if (typeof SALES_CLOSED !== 'undefined' && SALES_CLOSED) throw new Error('Ticket sales are closed for this event');
   const ids = (Array.isArray(p.seats) ? p.seats : []).map(String).filter((x, i, l) => l.indexOf(x) === i);
   if (!ids.length || ids.length > CFG.MAX_SEATS) throw new Error('Choose 1 to ' + CFG.MAX_SEATS + ' seats');
   const free = !!p.free, how = free ? 'free' : String(p.pay || '');
