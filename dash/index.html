@@ -58,6 +58,7 @@ button{cursor:pointer}button:hover{border-color:#e6a68b}button:disabled{opacity:
 .seat.k0 text{fill:#6e665b}.seat.kc text,.seat.kv text{fill:#111}.seat.sel text{fill:#032b13}
 .seat.hit .ch{fill:#ffe066!important;stroke:#fff;stroke-width:1.6;transform:scale(1.5);transform-box:fill-box;transform-origin:center}.seat.hit text{fill:#111}
 .adm{position:sticky;top:10px;z-index:2}
+.adm.door,.adm:has(+.door:not([hidden])){position:static} /* two sticky boxes would cover each other */
 @media(max-width:1000px){.maprow{grid-template-columns:1fr}.mtools{flex-wrap:wrap}.adm{position:static}}
 .seat .ch{stroke-width:0}
 .seat.k0 .ch{fill:none;stroke-width:1.1}
