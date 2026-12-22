@@ -9,6 +9,7 @@ Hooks in Code.gs:
 1. `doPost`, right after `const raw = …`: `const door = doorPost_(raw); if (door) return door;`
 2. `beamPoll`, after the `beamRows_(…)` line inside the `try`: `try { doorPoll_(); } catch (x) {}`
 3. `SRCN_`: add `door: 'At the door'` (name in the LINE sales alert)
+4. Carols only, `logAssign_`: cash and card terminal sales are named as such in the guest list instead of "จ่ายผ่าน Beam"
 
 Time triggers run the saved code at once; the web app needs a new deployment version.
 
