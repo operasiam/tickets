@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
 <style>
 :root{--bg:#faf8f4;--surf:#ffffff;--surf2:#f8f5f0;--line:#ebe5dc;--ink:#29231d;--ink2:#625a50;--mute:#968d82;
 --zA:#b28b38;--zB:#348dcc;--zC:#e4721a;--held:#bdb5a8;--acc:#d97757;--acc2:#c15f3c;--accs:#fbece5;--gold:#c9a227;--good:#23945a;--vip:#ece6dc;--res:#7a5cc0;--bad:#d64538}
@@ -133,7 +134,7 @@ a.hbtn{color:var(--ink2);font-size:13px;text-decoration:none;border:1px solid va
 #app{display:grid;grid-template-columns:1fr;min-height:100vh}
 body.inev #app{grid-template-columns:240px minmax(0,1fr)}
 #side{display:none}
-#ov-map,#sm-map,#ov-adm,#sm-adm{min-width:0}
+#ov-map,#sm-map,#ov-adm,#sm-adm{min-width:0}#ov-adm:empty,#sm-adm:empty{display:none}
 body.inev #side{display:flex;flex-direction:column;gap:2px;background:#ffffff;border-right:1px solid var(--line);padding:18px 12px;position:sticky;top:0;height:100vh;overflow:auto}
 #side .brand{padding:0 10px 12px}
 #side a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;color:var(--ink2);text-decoration:none;font-size:14px}
@@ -249,6 +250,18 @@ body.inev #side{background:#fff;box-shadow:1px 0 0 var(--line)}
 .adm{box-shadow:none}
 .onp{background:#fff}
 a{color:var(--acc)}
+/* door sales box */
+.door{margin-bottom:0;background:#fff;border-color:var(--acc)}
+.door .seg{margin:0;width:100%;display:flex}.door .seg button{flex:1;padding:9px 6px;font-size:14px}.door .seg button.on:hover{color:#fff}
+.door label{display:block;font-size:12.5px;color:var(--ink2);margin:12px 0 4px}
+.door select{width:100%;font-size:15px;padding:10px}
+.dchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.dchips span{border:1px solid var(--line);border-radius:9px;padding:5px 10px;font-size:14px}.dchips b{margin-right:6px}
+.dtot{display:flex;justify-content:space-between;align-items:baseline;margin-top:14px;border-top:1px solid var(--line);padding-top:10px}.dtot b{font-size:30px;font-variant-numeric:tabular-nums}.dtot s{color:var(--mute);font-size:15px;margin-right:8px}
+.door .go{width:100%;margin-top:10px;padding:13px;font-size:16px}
+.dwait{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13.5px;border-top:1px solid var(--line);padding:8px 0 0;margin-top:8px}
+#ddlg{text-align:center;width:440px}#ddlg h3{margin:0;font-size:17px}#ddlg .amt{font-size:40px;font-weight:700;line-height:1.2}#ddlg img.pp{width:100%;max-width:320px;height:auto;display:block;margin:8px auto}
+#ddlg .tk{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}#ddlg .tk b{display:block;font-size:20px;margin-bottom:8px}#ddlg .tk canvas,#ddlg .tk img{margin:0 auto;max-width:100%}
+#ddlg .row{justify-content:center}#ddlg .okp{color:#1d7a43;font-size:26px;font-weight:700}
 </style>
 </head>
 <body>
@@ -325,7 +338,7 @@ a{color:var(--acc)}
 <section class="pg" id="pg-audit"><div class="card"><div class="tb"><input type="search" id="aq" placeholder="Search action, seat, user or detail" autocomplete="off"><select id="awho"><option value="">Everyone</option></select><select id="aev"><option value="">All events</option></select><button id="aexp">Export CSV</button><span class="upd sp" id="acnt"></span></div>
 <div class="tw" style="max-height:72vh;overflow:auto"><table id="atab"></table></div></div></section>
 
-<div class="foot">Live data from Google Sheets · this page never touches payments</div>
+<div class="foot">Live data from Google Sheets · online payments run in the booking system</div>
 </main>
 </div>
 <div class="card" id="mapcard"><div class="ch-head"><div><h2>Live seat map</h2><div class="hint" id="maphint"></div></div>
@@ -335,6 +348,8 @@ a{color:var(--acc)}
 <div class="hint" style="margin:8px 0 0">Zoom with + − or Ctrl/⌘ + mouse wheel · drag to move the map · find a seat, e.g. A6 or II C23</div>
 </div>
 <div class="adm" id="adm" hidden></div>
+<div class="adm door" id="door" hidden></div>
+<dialog id="ddlg"><div id="dbox"></div></dialog>
 <dialog id="odlg"><form method="dialog"><h3 style="margin:0">Sales from another channel</h3><div class="hint" style="margin-top:4px">For money sold outside this system, e.g. Ticketmelon phase 1. Added to the revenue card. Owners only; saved in the audit log.</div>
 <label>Channel name</label><input id="olab" maxlength="60" placeholder="Ticketmelon (phase 1)">
 <label>Gross sales incl. VAT (THB)</label><input id="ogross" type="number" min="0" step="0.01">
@@ -397,7 +412,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const B=n=>'฿'+Math.round(n).toLocaleString('en-US');
 const B2=n=>'฿'+(Math.round(n*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-const SRCN={fb:'Facebook',ig:'Instagram',tt:'TikTok',line:'LINE (rich message / menu)',direct:'Direct',email:'Email',ad1:'Meta Ad 1',ad2:'Meta Ad 2','meta-earlybird':'Meta ad · Early Bird ¹',facebook:'Facebook / Instagram (link or ad, untagged)','line-app':'LINE (link without tag)','meta-bytime':'Meta ad · Early Bird ¹','meta-ny27-1':'Meta ad · NY27-1 Warm','meta-ny27-2':'Meta ad · NY27-2 Expats EN','meta-ny27-3':'Meta ad · NY27-3 Family','email-daiku':'Email (Daiku list) ¹','line-bytime':'LINE broadcast · 18 Dec ¹','line-broadcast':'LINE broadcast',thaiger:'The Thaiger',mailing:'Mailing list (Somtow)','line-oa':'LINE Official Account'};
+const SRCN={fb:'Facebook',ig:'Instagram',tt:'TikTok',line:'LINE (rich message / menu)',direct:'Direct',email:'Email',ad1:'Meta Ad 1',ad2:'Meta Ad 2','meta-earlybird':'Meta ad · Early Bird ¹',facebook:'Facebook / Instagram (link or ad, untagged)','line-app':'LINE (link without tag)','meta-bytime':'Meta ad · Early Bird ¹','meta-ny27-1':'Meta ad · NY27-1 Warm','meta-ny27-2':'Meta ad · NY27-2 Expats EN','meta-ny27-3':'Meta ad · NY27-3 Family','email-daiku':'Email (Daiku list) ¹','line-bytime':'LINE broadcast · 18 Dec ¹','line-broadcast':'LINE broadcast',thaiger:'The Thaiger',mailing:'Mailing list (Somtow)','line-oa':'LINE Official Account',door:'At the door'};
 // partner links per event: always listed on Sales by source, even at 0
 const PARTNERS={nyc2027:['thaiger','mailing'],carols2026:['line-oa']};
 const srcName=x=>{x=String(x||'').trim();if(!x||/^ตรง/.test(x))return 'Direct';const k=x.toLowerCase();if(SRCN[k])return SRCN[k];const m=k.match(/^([a-z]+?)(\d+)$/);if(m&&SRCN[m[1]])return SRCN[m[1]]+' '+m[2];return x};
@@ -409,7 +424,7 @@ const tfmt=(d,s)=>new Date(d).toLocaleTimeString('en-GB',Object.assign({timeZone
 const DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const OSTN={paid:'Paid',comp:'Complimentary',pend:'Pending payment',exp:'Expired',cx:'Cancelled'};
 function ost(o){const s=o.st||'';if(/ยกเลิก|cancel/i.test(s))return 'cx';if(/หมดเวลา|expire/i.test(s))return 'exp';if(o.ok)return o.paid>0?'paid':'comp';return 'pend'}
-const feeRate=o=>{const m=String(o.pm||'').toUpperCase();if(m)return /PROMPT|QR/.test(m)?0.0027:/CARD/.test(m)?0.035:0.025;return FEE[String(o.pay||'').toLowerCase()]||0};
+const feeRate=o=>{const m=String(o.pm||'').toUpperCase();if(m)return m==='CASH'?0:/PROMPT|QR/.test(m)?0.0027:/CARD/.test(m)?0.035:0.025;return FEE[String(o.pay||'').toLowerCase()]||0};
 // gross incl. VAT → VAT part, estimated Beam fee, money left
 const feeOf=o=>o.fee!=null&&!isNaN(o.fee)?o.fee:o.paid*feeRate(o);
 function money(paidO,vipPaidL,oth){let g=0,fee=0,og=0,of=0;paidO.forEach(o=>{g+=o.paid;fee+=feeOf(o)});vipPaidL.forEach(v=>g+=v.total);let ogw=0;if(oth){og=Number(oth.gross)||0;of=Number(oth.fee)||0;ogw=Number(oth.gw)||0}const own=g;g+=og;const vat=g-g/(1+VAT);// other-channel fees come with full tax invoices, so their VAT is claimed back: deduct them before VAT
@@ -460,9 +475,9 @@ const ic=k=>'<svg viewBox="0 0 24 24">'+IC[k]+'</svg>';
 function side(){const e='#/'+EVK+'/',a=(pg,lab,icon,cls,soon)=>'<a href="'+e+pg+'" class="'+(ROUTE.pg===pg?'on ':'')+(cls||'')+(soon?' soon':'')+'">'+(icon?ic(icon):'')+lab+(soon?'<small>part 2</small>':'')+'</a>';
   $('side').innerHTML='<div class="brand">OPERA SIAM</div><a href="#/">'+ic('all')+'All events</a><div class="sh">'+evTitle(EVK)+'</div>'+a('overview','Overview','overview')+a('trends','Sales trends','trends')+a('analytics','Analytics','analytics')+a('orders','Orders','orders')+a('seatmap','Seat map','seatmap')+a('checkin','Check-in / scan logs','checkin')+
    '<div class="sh">Marketing tools</div>'+a('promo','Promo codes','mkt','sub',1)+a('pixel','Sales by source / Meta Pixel','mkt','sub')+(OWN()||can('audit')?'<div class="sh">Admin</div>'+(OWN()?'<a href="#/team">'+ic('details')+'Team &amp; permissions</a>':'')+(can('audit')?'<a href="#/audit">'+ic('orders')+'Audit log</a>':''):'')+'<div class="sh">Coming next</div>'+a('refunds','Refunds','refunds','',1)+a('details','Event details & page','details','',1)}
-function onRoute(){const r=parseHash();if(r.ev&&r.ev!==EVK){setEv(r.ev);SEL.clear();LOST=[];HIT.clear();admMsg='';D=ALL[r.ev]||null}ROUTE=r;
+function onRoute(){const r=parseHash();if(r.ev&&r.ev!==EVK){setEv(r.ev);SEL.clear();LOST=[];HIT.clear();admMsg='';doorReset();D=ALL[r.ev]||null}ROUTE=r;
   document.body.classList.toggle('inev',!!r.ev);if(!r.ev)$('mapchk').hidden=true;document.querySelectorAll('.pg').forEach(p=>p.classList.toggle('on',p.id==='pg-'+r.pg));
-  const slot=r.pg==='seatmap'?'sm':'ov';$(slot+'-map').appendChild($('mapcard'));$(slot+'-adm').appendChild($('adm'));
+  const slot=r.pg==='seatmap'?'sm':'ov';$(slot+'-map').appendChild($('mapcard'));$(slot+'-adm').append($('adm'),$('door'));
   if(r.ev){side();$('allord').href='#/'+EVK+'/orders'}window.scrollTo(0,0);
   if(!ME)return;if(r.ev){if(D)render();load()}else if(r.pg==='team')teamPage();else if(r.pg==='audit')auditPage();else{renderHome();loadAll()}fastPoll();ping()}
 window.addEventListener('hashchange',onRoute);
@@ -586,7 +601,7 @@ function drawMap(admin){const Z=EV.zones;
   if(!HIT.size)$('maphint').textContent=admin?(ROUTE.pg==='seatmap'?'Block mode: tap free or held seats to select many at once · or type a seat and press Enter':'Tap free or held seats to select them · or type a seat in the search box and press Enter'):'Hover a seat for details';
   $('mlg').innerHTML=(EV.zorder||[3,1,2]).filter(k=>Z[k]).map(k=>'<span><i style="background:'+XG+Z[k].c+'"></i>'+Z[k].en+' sold</span>').join('')+'<span><i style="border:1.5px solid #a79e92"></i>Free (zone outline)</span><span><i style="background:'+XG+'var(--vip)"></i>Complimentary</span><span><i style="background:'+XG+'var(--vip);outline:1.5px solid var(--acc)"></i>Paying VIP</span><span><i style="background:var(--res)"></i>Held (counted as sold, ฿0)</span><span><i style="background:var(--held)"></i>Checking out</span>'}
 $('map').addEventListener('mousemove',e=>{const g=e.target.closest('.seat');if(!g||!D)return untip();const s=byId[g.dataset.id],k=M.kind[s.id],Z=EV.zones[s.p];
-  let h='<b>'+(s.r===1?'Banyan I ':'Banyan II ')+s.row+s.n+'</b><span class="m">'+Z.en+' · '+KN[k]+'</span>';
+  let h='<b>'+(s.r===1?'Banyan I ':'Banyan II ')+s.row+s.n+'</b><span class="m">'+Z.en+' · '+KN[k]+(k==='k0'?' · '+B(priceOf(s.id)):'')+'</span>';
   const o=M.s2o[s.id],v=M.s2v[s.id];
   if(o&&(k==='k2'||k==='kc'))h+='<br>'+esc(o.id)+' · '+esc(o.name)+'<br><span class="m">'+esc(srcName(o.src))+(o.code?' · '+esc(o.code):'')+'</span>';
   else if(v)h+='<br>'+esc(v.guest)+(v.group?' <span class="m">('+esc(v.group)+')</span>':'')+'<br><span class="m">'+esc(vst(v.st))+(v.note?' · '+esc(v.note):'')+'</span>';
@@ -735,9 +750,71 @@ function soon(id){const s=SOON[id];$(id).innerHTML='<h2>'+s[0]+'</h2><ul>'+s[1].
 function smLive(){$('smlive').innerHTML='<span class="live2"><span class="live"></span>Refreshing every '+FAST/1000+' s while this page is open · last check '+tfmt(lastSeatCheck||D.now,1)+'</span>';
   const c=k=>M.cnt(k);$('smcnt').innerHTML=hb([['Free',c('k0'),0,'#a79e92'],['Sold',c('k2'),0,'var(--zB)'],['Comps / VIP',c('kc')+c('kv'),0,'var(--vip)'],['Held',c('k3'),0,'var(--res)'],['Checking out',c('k1'),0,'var(--held)']])}
 
+// what a seat sells for right now (Early Bird while it runs)
+const priceOf=id=>{const s=byId[id];if(!s)return 0;const z=EV.zones[s.p];if(DOOR.info&&DOOR.info.zones[s.p]!=null)return DOOR.info.zones[s.p];return !EV.noEB&&D&&D.earlyEnd&&new Date(D.now)<=new Date(D.earlyEnd)?z.eb:z.full};
+// ---- door sales ----
+// Talks to the event's own booking script (booking/Door.gs): it holds the seat, asks Beam for the PromptPay QR and confirms the sale.
+const DOORAPI={carols2026:'https://script.google.com/macros/s/AKfycbztKgnRe7ZCsW8cfrecnD5VXZefJ4_XPF33wm9eVe5Yh5K3DGmlWZ3Yhb50Q0YZyxS-/exec'}; // add an event here once Door.gs is deployed in its booking project
+const DOOR={info:null,err:'',free:false,code:'',pay:'qr',msg:'',bad:false,cur:null,at:0,busy:false,t:null};
+function doorReset(){Object.assign(DOOR,{info:null,err:'',free:false,code:'',pay:'qr',msg:'',bad:false,at:0})}
+async function doorApi(k,door,a){
+  if(window.__MOCK)return window.__MOCK('door:'+door,[k,a]);
+  const r=await fetch(DOORAPI[k],{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({door,token:TOKEN,a})});
+  const j=await r.json();if(!j.ok)throw new Error(j.error);return j.result}
+async function doorLoad(){const k=EVK;DOOR.at=Date.now();try{const i=await doorApi(k,'info',{});if(k!==EVK)return;DOOR.info=i;DOOR.err=''}catch(e){if(k!==EVK)return;if(signinErr(e))return;DOOR.err=errText(e.message)}if(D)doorPanel()}
+// same rule as the booking script: the better of the chosen discount and the automatic Family discount
+function doorSum(ids){const base=ids.reduce((a,i)=>a+priceOf(i),0),n=ids.length;if(DOOR.free)return {base,amt:0,name:''};
+  const I=DOOR.info||{codes:[],bulk:[]},c=I.codes.find(x=>x.code===DOOR.code),b=I.bulk.find(x=>n>=x[0]);let pct=c?c.pct:0,name=c?c.code:'';if(b&&!(c&&c.pct>=b[1])){pct=b[1];name='FAMILY '+b[1]+'%'}
+  return {base,amt:base-Math.round(base*pct/100),name}}
+function doorPanel(){const p=$('door'),show=!!DOORAPI[EVK]&&can('vip')&&!!D;p.hidden=!show;if(!show)return;
+  if(Date.now()-DOOR.at>60000)doorLoad();if(document.activeElement&&document.activeElement.id==='dcode')return; // don't redraw an open list
+  const I=DOOR.info,ids=[...SEL].sort(),free=ids.filter(i=>M.kind[i]==='k0'),n=ids.length,max=I?I.max:10;
+  if(I){const c=I.codes.find(x=>x.code===DOOR.code);if(DOOR.code&&(!c||(c.min&&n&&n<c.min)||(c.max&&n>c.max)))DOOR.code=''}
+  const S=doorSum(ids),why=!I?(DOOR.err||'Loading…'):!n?'Click a seat on the map':free.length!==n?'Release held seats first, then sell them here':n>max?'Up to '+max+' seats per sale':'';
+  const seg=(id,L,on)=>'<div class="seg" id="'+id+'">'+L.map(x=>'<button type="button" data-k="'+x[0]+'" class="'+(x[0]===on?'on':'')+'" aria-pressed="'+(x[0]===on)+'">'+x[1]+'</button>').join('')+'</div>';
+  const off=c=>{const t=n?doorOff(ids,c.pct):0;return c.code+(t?' (−'+B(t)+')':' ('+Math.round(c.pct*10)/10+'% off)')};
+  p.innerHTML='<h3>Door sales · ขายหน้างาน</h3>'+seg('dkind',[['pay','Pay at the door'],['free','Free ticket']],DOOR.free?'free':'pay')+
+   '<div class="dchips">'+(n?ids.map(i=>'<span><b>'+esc(seatName(i))+'</b>'+(DOOR.free?'Free':B(priceOf(i)))+'</span>').join(''):'')+'</div>'+
+   (DOOR.free?'':'<label for="dcode">Discount</label><select id="dcode"><option value="">No discount</option>'+(I?I.codes:[]).map(c=>{const no=(c.min&&n&&n<c.min)||(c.max&&n>c.max);return '<option value="'+esc(c.code)+'"'+(c.code===DOOR.code?' selected':'')+(no?' disabled':'')+'>'+esc(off(c))+(c.min?' · '+c.min+'+ seats':'')+(c.max?' · up to '+c.max+' seats':'')+'</option>'}).join('')+'</select>'+
+   '<label>Paying with</label>'+seg('dpay',[['qr','PromptPay QR'],['card','Card'],['cash','Cash']],DOOR.pay))+
+   '<div class="dtot"><span>Total'+(S.name?' <small>'+esc(S.name)+'</small>':'')+'</span><span>'+(S.amt<S.base?'<s>'+B(S.base)+'</s>':'')+'<b>'+B(S.amt)+'</b></span></div>'+
+   '<button type="button" class="g go" id="dgo" '+(why||DOOR.busy?'disabled':'')+'>'+(DOOR.busy?'Please wait…':why?esc(why):DOOR.free?'Give '+(n>1?n+' free tickets':'free ticket'):DOOR.pay==='qr'?'Pay now · show QR':DOOR.pay==='card'?'Card approved · record sale':'Cash received · record sale')+'</button>'+
+   (DOOR.msg?'<div class="msg'+(DOOR.bad?' err':'')+'" role="status">'+esc(DOOR.msg)+'</div>':'')+
+   (I?'<div class="hint" style="margin:8px 0 0">'+(DOOR.pay==='qr'&&!DOOR.free?'QR and tickets':'Tickets')+' go to '+esc(I.mail)+'</div>'+I.wait.map(w=>'<div class="dwait"><span>Waiting for payment: <b>'+esc(rng(w.seats))+'</b> · '+B(w.amt)+'</span><button type="button" class="vedit" data-no="'+esc(w.no)+'">Show QR</button></div>').join(''):'');
+  $('dkind').onclick=e=>{const b=e.target.closest('button');if(b){DOOR.free=b.dataset.k==='free';DOOR.msg='';doorPanel()}};
+  if($('dpay'))$('dpay').onclick=e=>{const b=e.target.closest('button');if(b){DOOR.pay=b.dataset.k;DOOR.msg='';doorPanel()}};
+  if($('dcode'))$('dcode').onchange=e=>{DOOR.code=e.target.value;e.target.blur();doorPanel()};
+  p.querySelectorAll('[data-no]').forEach(b=>b.onclick=()=>doorOpen(b.dataset.no));
+  $('dgo').onclick=()=>doorSell(ids,S.amt)}
+const doorOff=(ids,pct)=>Math.round(ids.reduce((a,i)=>a+priceOf(i),0)*pct/100);
+async function doorSell(ids,amt){if(DOOR.busy)return;const k=EVK,how=DOOR.free?'free':DOOR.pay;
+  if(how==='card'&&!confirm('Has the card terminal approved '+B(amt)+'?'))return;
+  if(how==='cash'&&!confirm('Have you received '+B(amt)+' in cash?'))return;
+  DOOR.busy=busy=true;DOOR.msg='';doorPanel();
+  // the same rid is sent again on a retry, so one click can never sell twice
+  const sig=[k,how,DOOR.code,amt,...ids].join('|');if(DOOR.sig!==sig){DOOR.sig=sig;DOOR.rid=Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
+  try{const o=await doorApi(k,'sale',{seats:ids,free:DOOR.free,code:DOOR.free?'':DOOR.code,pay:how,expect:amt,rid:DOOR.rid});DOOR.sig='';DOOR.free=false;DOOR.code='';DOOR.bad=false;SEL.clear();doorShow(k,o)}
+  catch(e){if(/fetch|network|JSON/i.test(e.message)){DOOR.msg='No answer from the server. Press again: it will not be sold twice.'}else{DOOR.sig='';DOOR.msg=errText(e.message)}DOOR.bad=true;if(signinErr(e)){DOOR.busy=busy=false;return}}
+  DOOR.busy=busy=false;DOOR.at=0;await load()}
+async function doorOpen(no){try{doorShow(EVK,await doorApi(EVK,'status',{no,qr:1}))}catch(e){DOOR.msg=errText(e.message);DOOR.bad=true;doorPanel()}}
+function doorShow(k,o){DOOR.cur={k,o};doorDraw();if(!$('ddlg').open)$('ddlg').showModal();clearTimeout(DOOR.t);if(o.st==='wait')DOOR.t=setTimeout(doorTick,4000)}
+async function doorTick(){const c=DOOR.cur;if(!c)return;
+  try{const o=await doorApi(c.k,'status',{no:c.o.no,qr:!c.o.img&&!c.o.url});if(DOOR.cur!==c)return;const was=c.o.st;c.o=Object.assign({img:c.o.img,url:c.o.url,sent:c.o.sent},o);
+    if(c.o.st!==was){doorDraw();DOOR.at=0;load()}else if(!$('dqr'))doorDraw()}catch(e){}
+  if(DOOR.cur===c&&c.o.st==='wait')DOOR.t=setTimeout(doorTick,4000)}
+function doorDraw(){const {k,o}=DOOR.cur,head='<h3>'+esc(rng(o.seats))+' · '+esc(o.no)+'</h3>';let h;
+  if(o.st==='done')h='<div class="okp">✓ '+(o.amt>0?'Paid '+B(o.amt):'Free ticket')+'</div>'+head+o.tickets.map(t=>'<div class="tk"><b>'+esc(seatName(t.id))+'</b><div data-tq="'+esc(t.qr)+'"></div></div>').join('')+'<div class="hint" style="margin:10px 0 0">Ticket QR for the entrance · also sent to '+esc(o.mail)+'</div><div class="row"><button type="button" class="g" id="dclose">Next customer</button></div>';
+  else if(o.st==='wait')h=head+'<div class="amt">'+B(o.amt)+'</div>'+(o.img?'<img class="pp" id="dqr" alt="PromptPay QR" src="data:image/png;base64,'+esc(o.img)+'">':o.url?'<p id="dqr"><a href="'+esc(o.url)+'" target="_blank" rel="noopener">Open the Beam payment page</a>, then choose PromptPay</p>':'<p>The QR is on its way…</p>')+
+   '<div>'+(o.sent===false?'<b style="color:var(--bad)">The e-mail could not be sent. Let the customer scan this screen.</b>':'QR sent to <b>'+esc(o.mail)+'</b>')+'</div><div class="hint" style="margin:4px 0 0">Waiting for payment · valid until '+tfmt(o.exp)+' · this changes to “Paid” by itself</div><div class="msg err" id="dcm" role="status"></div><div class="row"><button type="button" id="dcancel">Cancel sale</button><button type="button" id="dclose">Close, keep waiting</button></div>';
+  else h=head+'<p><b>'+(o.note?'Money arrived, but the seat was already sold to someone else. Please check with Nath.':o.st==='cancel'?'This sale was cancelled.':'Not paid. The seats are back on sale.')+'</b></p><div class="row"><button type="button" class="g" id="dclose">Close</button></div>';
+  $('dbox').innerHTML=h;$('dbox').querySelectorAll('[data-tq]').forEach(e=>{try{new QRCode(e,{text:e.dataset.tq,width:220,height:220,correctLevel:QRCode.CorrectLevel.M})}catch(x){e.textContent='Open the ticket e-mail for the QR'}});
+  $('dclose').onclick=()=>$('ddlg').close();
+  if($('dcancel'))$('dcancel').onclick=async()=>{const b=$('dcancel'),c=DOOR.cur;b.disabled=true;try{const r=await doorApi(k,'cancel',{no:o.no});clearTimeout(DOOR.t);if(DOOR.cur!==c)return;c.o=r;doorDraw();DOOR.at=0;load()}catch(e){b.disabled=false;$('dcm').textContent='Could not cancel: '+errText(e.message)}}}
+$('ddlg').addEventListener('close',()=>{clearTimeout(DOOR.t);DOOR.cur=null;DOOR.at=0;if(D)doorPanel()});
+
 // ---- admin ----
-let admMsg='',admErr=false;
-function adminPanel(admin,keep){const p=$('adm');p.hidden=!admin;if(!admin)return;
+let admMsg='',admErr=false,autoP=''; // autoP: the price the box filled in by itself
+function adminPanel(admin,keep){doorPanel();const p=$('adm');p.hidden=!admin;if(!admin)return;
   // a seat someone else took while it was selected: flag it at once instead of dropping it silently
   const gone=[];for(const id of [...SEL])if(!['k0','k3','kv'].includes(M.kind[id])&&!(M.kind[id]==='kc'&&M.st[id]===3)){SEL.delete(id);gone.push(id)}
   if(gone.length&&!busy)LOST=[...new Set(LOST.concat(gone))];
@@ -751,7 +828,7 @@ function adminPanel(admin,keep){const p=$('adm');p.hidden=!admin;if(!admin)retur
    (admMsg?'<div class="msg'+(admErr?' err':'')+'">'+esc(admMsg)+'</div>':'')+
    (ROUTE.pg==='seatmap'?'<div class="hint" style="margin:8px 0 0">Seats are checked live every '+FAST/1000+' s while you select. When you save, each seat is saved on its own: free ones are held and any a customer took meanwhile are listed, never lost silently.</div>':'');
   $('ag').value=vals.g;$('an').value=vals.n;$('as').value=vals.s;$('ap').value=vals.p;$('ano').value=vals.no;
-  const fixP=()=>{const f=$('as').value===VST[0][0];$('ap').disabled=f;if(f)$('ap').value=''};$('as').onchange=fixP;fixP();
+  const fixP=()=>{const f=$('as').value===VST[0][0];$('ap').disabled=f;if(f)$('ap').value='';else if(!$('ap').value||$('ap').value===autoP){autoP=ids.length&&ids.every(i=>priceOf(i)===priceOf(ids[0]))?String(priceOf(ids[0])):'';$('ap').value=autoP}};$('as').onchange=fixP;fixP();
   if($('aclr'))$('aclr').onclick=()=>{SEL.clear();LOST=[];admMsg='';drawMap(true);adminPanel(true,true)};
   if($('bvip'))$('bvip').onclick=()=>act('vip',{seats:ids,group:$('ag').value,guest:$('an').value,st:$('as').value,price:Number($('ap').value)||0,note:$('ano').value});
   if($('bhold'))$('bhold').onclick=()=>act('hold',{seats:ids,note:$('ano').value||$('an').value});
