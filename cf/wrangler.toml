@@ -1,0 +1,29 @@
+# Opera Siam tickets Worker. Nothing here is deployed yet.
+# Deploying needs Nath's yes. account_id is set from the CLOUDFLARE_ACCOUNT_ID env var, not stored here.
+name = "operasiam-tickets"
+main = "src/index.js"
+compatibility_date = "2026-07-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "operasiam-tickets"
+database_id = "415852e5-2073-46d4-8ecd-e65fd0732cbf"
+
+[triggers]
+crons = ["* * * * *"]   # every minute: confirm missed Beam payments, release expired holds
+
+[vars]
+BEAM_MODE = "live"      # mock | playground | live (live with no Beam keys = paid orders refused; tests set mock themselves)
+BEAM_UNIT = "satang"    # check with one playground link before live
+DASH_URL = "https://script.google.com/macros/s/AKfycbwSObzNcreDV9Mj5humnfDqxCDrqDakcO67QftVZsAdIV7RddjEcHN_kf9wqjtNpLb5/exec"
+TICKET_URL = "https://tickets.maxproduction.co.th/t/"
+# MAILER_URL = ""       # Apps Script mailer web app (sends the ticket email); unset = tickets wait, mail_status says so
+
+# Secrets (wrangler secret put NAME), never in this file:
+#   STAFF_PIN, ADMIN_KEY, MAILER_KEY, BEAM_MERCHANT, BEAM_KEY, BEAM_WEBHOOK_KEY
+
+[[rules]]               # the Worker serves test copies of the sales pages at /fidelio/ and /johnwilliams/
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true

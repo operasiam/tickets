@@ -1,0 +1,514 @@
+// Opera Siam ticketing Worker (Cloudflare Workers + D1).
+// Speaks the same booking API as the Apps Script backends, so the existing sales pages work by setting
+//   const API = 'https://<worker host>/e/<event id>'
+// Calls: GET /e/<event>?api=<fn>&a=<JSON array>  ->  {ok:true,result} | {ok:false,error}
+// Seat status: 0 free · 1 held while paying · 2 sold · 3 kept by staff
+import { beamCreate, beamGet, beamVerify } from './beam.js';
+import PAGE_FD from '../../fidelio/index.html';
+import PAGE_JW from '../../johnwilliams/index.html';
+import PAGE_LV from '../../love/index.html';
+const PAGES = { fidelio: ['fidelio2027', PAGE_FD], johnwilliams: ['jw2027', PAGE_JW], love: ['love2027', PAGE_LV] };
+
+const J = (o, s = 200, h = {}) => new Response(JSON.stringify(o), {
+  status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', ...h },
+});
+class Err extends Error {}
+const fail = m => { throw new Err(m); };
+const now = () => Date.now();
+const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
+const clean = (s, n = 120) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, n);
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    if (req.method === 'OPTIONS') return J({}, 204, { 'access-control-allow-headers': 'content-type,x-admin-key' });
+    try {
+      const m = url.pathname.match(/^\/e\/([a-z0-9]+)\/?$/);
+      if (m) {
+        const fn = url.searchParams.get('api');
+        let a = [];
+        try { a = JSON.parse(url.searchParams.get('a') || '[]'); } catch { fail('bad args'); }
+        if (!Array.isArray(a)) fail('bad args');
+        const result = await api(env, ctx, m[1], fn, a, req);
+        return J({ ok: true, result });
+      }
+      if (url.pathname === '/beam/webhook' && req.method === 'POST') return await beamWebhook(env, req);
+      // copies of the sales pages wired to this Worker, so the live site stays untouched while testing
+      const pg = url.pathname.match(/^\/(fidelio|johnwilliams|love)\/?$/);
+      if (pg && req.method === 'GET') {
+        if (!url.pathname.endsWith('/')) return Response.redirect(url.origin + url.pathname + '/', 301);
+        const [ev, html] = PAGES[pg[1]];
+        return new Response(html.replace("const API='';", `const API='${url.origin}/e/${ev}';`)
+          .replaceAll('../og/', 'https://tickets.maxproduction.co.th/og/'),
+          { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+      }
+      if (url.pathname === '/mock/pay') return await mockPay(env, url, req);
+      if (url.pathname === '/admin' && req.method === 'POST') return J({ ok: true, result: await admin(env, req) });
+      if (url.pathname === '/') return J({ ok: true, result: 'Opera Siam tickets' });
+      return J({ ok: false, error: 'not found' }, 404);
+    } catch (e) {
+      if (e instanceof Err) return J({ ok: false, error: e.message });
+      console.error(e && e.stack || e);
+      return J({ ok: false, error: 'ระบบขัดข้อง ลองใหม่อีกครั้ง / System error, please try again' }, 500);
+    }
+  },
+  async scheduled(ev, env, ctx) { ctx.waitUntil(sweep(env)); },
+};
+
+// ---------- event + prices ----------
+async function event(env, id) {
+  const e = await env.DB.prepare('SELECT * FROM events WHERE id=?').bind(id).first();
+  if (!e) fail('ไม่พบงานนี้ / Unknown event');
+  e.bulk = JSON.parse(e.bulk || '[]');
+  return e;
+}
+const isOpen = (e, t = now()) => !!e.sale_open && t >= Date.parse(e.sale_open) && !(e.sale_close && t > Date.parse(e.sale_close));
+
+// Prices: the dashboard's "Ticket prices" page is the source while the event is a draft (pubPrices).
+// They are copied into D1 on every read until the first paid order locks them; after that D1 is final.
+async function zones(env, e) {
+  if (!e.price_lock && e.price_src && env.DASH_URL) {
+    try {
+      const r = await fetch(env.DASH_URL, {
+        method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ api: 'pubPrices', a: [e.price_src] }), cf: { cacheTtl: 60 },
+      });
+      const j = await r.json();
+      if (j.ok && j.result && Array.isArray(j.result.zones)) {
+        const st = j.result.zones.filter(z => z.full > 0).map(z => env.DB.prepare(
+          'UPDATE zones SET name=?, full=?, eb=?, eb_until=? WHERE event_id=? AND zone=?',
+        ).bind(clean(z.name, 40), Math.round(z.full), z.eb > 0 && z.eb < z.full ? Math.round(z.eb) : null, j.result.ebUntil || null, e.id, String(z.id)));
+        if (st.length) await env.DB.batch(st);
+      }
+    } catch (x) { console.warn('pubPrices failed, using stored prices', String(x)); }
+  }
+  const { results } = await env.DB.prepare('SELECT * FROM zones WHERE event_id=?').bind(e.id).all();
+  const t = now(), out = {};
+  let early = false;
+  for (const z of results) {
+    const eb = z.eb && (!z.eb_until || t <= Date.parse(z.eb_until));
+    early = early || !!eb;
+    out[z.zone] = { name: z.name, full: z.full, price: eb ? z.eb : z.full };
+  }
+  return { zones: out, early };
+}
+
+function quote(e, Z, seatRows, code) {
+  const base = seatRows.reduce((s, r) => s + Z[r.zone].price, 0);
+  let bp = 0;
+  for (const [n, p] of e.bulk) if (seatRows.length >= n) { bp = p; break; }
+  let disc = 0, used = '';
+  if (code) {
+    const ok = r => !code.zones || code.zones.includes(r.zone);
+    const elig = seatRows.filter(ok).reduce((s, r) => s + Z[r.zone].price, 0);
+    disc = Math.round(elig * code.pct / 100); used = code.code;
+  }
+  const bd = Math.round(base * bp / 100);
+  if (bd > disc) { disc = bd; used = ''; } // same rule as the page: Family discount unless the code is better
+  return { base, disc, amt: base - disc, code: used };
+}
+
+async function findCode(env, e, raw, n) {
+  const c = clean(raw, 40).toUpperCase();
+  if (!c) return null;
+  const r = await env.DB.prepare('SELECT * FROM codes WHERE event_id=? AND code=?').bind(e.id, c).first();
+  if (!r || !r.active || (r.expires && now() > r.expires)) fail('โค้ดไม่ถูกต้องหรือหมดอายุ / Invalid or expired code');
+  if (r.max_seats && n > r.max_seats) fail(`โค้ดนี้ใช้ได้สูงสุด ${r.max_seats} ที่ / This code covers up to ${r.max_seats} seats`);
+  if (r.once) {
+    // a once-only code is taken by a paid order, or for the 15 minutes someone is paying with it
+    const u = await env.DB.prepare("SELECT no FROM orders WHERE event_id=? AND code=? AND (status='DONE' OR (status='WAIT' AND exp>?)) LIMIT 1").bind(e.id, c, now()).first();
+    if (u) fail('โค้ดนี้ถูกใช้แล้ว / This code has already been used');
+  }
+  return { code: c, pct: r.pct, zones: r.zones ? JSON.parse(r.zones) : null };
+}
+
+// ---------- public API ----------
+async function api(env, ctx, evId, fn, a, req) {
+  const e = await event(env, evId);
+  switch (fn) {
+    case 'getConfig': {
+      const { zones: Z, early } = await zones(env, e);
+      return { zones: Z, early, bulk: e.bulk, max: e.max_seats, beam: true, test: !!e.test, closed: !isOpen(e), ended: !!(e.sale_close && now() > Date.parse(e.sale_close)), hold: e.hold_min };
+    }
+    case 'getSeats': {
+      // whole map every time (the page only repaints seats it is told about); edge cache 2 s absorbs refresh storms
+      const cache = caches.default, key = new Request(`https://cache.local/seats/${e.id}`);
+      const useCache = env.SEAT_CACHE !== '0';
+      const hit = useCache && await cache.match(key);
+      if (hit) return await hit.json();
+      const t = now();
+      const { results } = await env.DB.prepare('SELECT id,status,hold_exp FROM seats WHERE event_id=?').bind(e.id).all();
+      const list = results.map(r => [r.id, r.status === 1 && r.hold_exp < t ? 0 : r.status]);
+      if (useCache) ctx.waitUntil(cache.put(key, new Response(JSON.stringify(list), { headers: { 'cache-control': 'max-age=2' } })));
+      return list;
+    }
+    case 'checkCode': {
+      const c = await findCode(env, e, a[0], Number(a[1]) || 1);
+      if (!c) fail('ใส่โค้ด / Enter a code');
+      return { code: c.code, pct: c.pct, zones: c.zones };
+    }
+    case 'hold': return await hold(env, e, a[0], a[1] || {}, new URL(req.url).origin);
+    case 'orderStatus': {
+      const o = await order(env, e, a[0], a[1]);
+      const st = { WAIT: o.exp < now() ? 'expired' : 'wait', DONE: 'done', EXPIRED: 'expired', CANCELLED: 'cancelled', PAID_LATE: 'paidlate' }[o.status];
+      if (st === 'wait' && o.beam_id) await checkBeam(env, e, o); // customer is waiting: ask Beam directly
+      const o2 = await order(env, e, a[0], a[1]);
+      return { st: o2.status === 'DONE' ? 'done' : st, no: o2.no, exp: o2.exp };
+    }
+    case 'myTickets': {
+      const o = await order(env, e, a[0], a[1]);
+      if (o.status !== 'DONE') fail('ยังไม่ได้ชำระเงิน / Not paid yet');
+      const { results } = await env.DB.prepare("SELECT token,seat FROM tickets WHERE order_no=? AND status='ok' ORDER BY seat").bind(o.no).all();
+      return { event: e.title, when: e.when_text, name: o.name, no: o.no, tickets: results.map(t => ({ id: t.seat, label: label(t.seat), qr: ticketUrl(env, t.token) })) };
+    }
+    case 'cancelByCustomer': {
+      const no = clean(a[0], 20);
+      const r = await env.DB.prepare("UPDATE orders SET status='CANCELLED' WHERE no=? AND event_id=? AND status='WAIT' RETURNING no").bind(no, e.id).first();
+      if (r) { await releaseOrder(env, e.id, no); await log(env, e.id, 'customer', 'cancel', no); }
+      return true;
+    }
+    case 'resendTo': {
+      const o = await order(env, e, a[0], a[1]);
+      const ne = clean(a[2], 120);
+      if (!EMAIL.test(ne)) fail('อีเมลไม่ถูกต้อง / Invalid email');
+      if (o.status !== 'DONE') fail('ยังไม่ได้ชำระเงิน / Not paid yet');
+      await env.DB.prepare('UPDATE orders SET email=? WHERE no=?').bind(ne, o.no).run();
+      await log(env, e.id, 'customer', 'email changed', `${o.no}: ${o.email} -> ${ne}`);
+      await mail(env, e, { ...o, email: ne });
+      return true;
+    }
+    case 'markPaid': fail('ใช้การชำระเงินออนไลน์เท่านั้น / Online payment only');
+    case 'checkin': return await checkin(env, e, a[0], a[1]);
+    case 'ticketInfo': {
+      const t = await env.DB.prepare('SELECT * FROM tickets WHERE token=? AND event_id=?').bind(clean(a[0], 40), e.id).first();
+      if (!t) return { s: 'invalid' };
+      return { s: t.status === 'ok' ? (t.checked_at ? 'used' : 'ok') : 'invalid', seat: label(t.seat), name: t.name, no: t.order_no, time: t.checked_at ? bkk(t.checked_at) : '' };
+    }
+    case 'adminSeats': {
+      pinOk(env, a[0]);
+      const { results } = await env.DB.prepare('SELECT id,tag FROM seats WHERE event_id=? AND status=3').bind(e.id).all();
+      return results.map(r => [r.id, r.tag || '']);
+    }
+    case 'adminSave': return await staffHold(env, e, a);
+    case 'testPay': {
+      // test events only: mark an order paid without Beam, to try the whole flow
+      if (!e.test || env.BEAM_MODE !== 'mock') fail('not available');
+      const o = await order(env, e, a[0], a[1]);
+      return await confirm(env, e, o, 'mock-' + hex(4));
+    }
+    default: fail('unknown api');
+  }
+}
+
+async function order(env, e, no, email) {
+  const o = await env.DB.prepare('SELECT * FROM orders WHERE no=? AND event_id=?').bind(clean(no, 20), e.id).first();
+  if (!o || String(o.email).toLowerCase() !== clean(email, 120).toLowerCase()) fail('ไม่พบคำสั่งซื้อ / Order not found');
+  return o;
+}
+
+const label = id => { const m = String(id).match(/^(\d)([A-Z]+)(\d+)$/); return m ? `Level ${m[1]} · ${m[2]}${m[3]}` : id; };
+const ticketUrl = (env, token) => `${env.TICKET_URL || 'https://tickets.maxproduction.co.th/t/'}?t=${token}`;
+const bkk = t => new Date(t + 7 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
+
+// ---------- hold: all requested seats or none ----------
+async function hold(env, e, ids, f, origin) {
+  if (!isOpen(e)) fail('ยังไม่เปิดขาย / Sales are not open');
+  if (!Array.isArray(ids) || !ids.length) fail('เลือกที่นั่ง / Choose seats');
+  ids = [...new Set(ids.map(x => clean(x, 8)))];
+  if (ids.length > e.max_seats) fail(`จองได้สูงสุด ${e.max_seats} ที่ / Up to ${e.max_seats} seats`);
+  const name = clean(f.name, 80), email = clean(f.email, 120), phone = clean(f.phone, 30);
+  if (!name || !EMAIL.test(email) || phone.replace(/\D/g, '').length < 9) fail('กรอกชื่อ อีเมล และเบอร์โทรให้ครบ / Please fill in name, email and phone');
+  if (!f.pdpa) fail('กรุณายินยอมการใช้ข้อมูล / Please accept the privacy consent');
+  const { zones: Z } = await zones(env, e);
+  const code = await findCode(env, e, f.code, ids.length);
+
+  const t = now(), exp = t + e.hold_min * 60e3;
+  const no = await nextNo(env, e);
+  const qs = ids.map(() => '?').join(',');
+  // one statement = one atomic step in D1: takes only seats that are free (or whose hold ran out)
+  const { results: got } = await env.DB.prepare(
+    `UPDATE seats SET status=1, order_no=?, hold_exp=? WHERE event_id=? AND id IN (${qs}) AND (status=0 OR (status=1 AND hold_exp<?)) RETURNING id, zone`,
+  ).bind(no, exp, e.id, ...ids, t).all();
+  if (got.length !== ids.length) {
+    if (got.length) await env.DB.prepare('UPDATE seats SET status=0, order_no=NULL, hold_exp=NULL WHERE event_id=? AND order_no=? AND status=1').bind(e.id, no).run();
+    const lost = ids.filter(i => !got.some(g => g.id === i));
+    fail(`ที่นั่ง ${lost.join(', ')} มีคนจองไปแล้ว กรุณาเลือกใหม่ / Seat ${lost.join(', ')} was just taken, please choose again`);
+  }
+  const q = quote(e, Z, got, code);
+  await env.DB.prepare(
+    `INSERT INTO orders (no,event_id,created,exp,status,seats,name,email,phone,base,disc,amt,code,method,src,pdpa,news)
+     VALUES (?,?,?,?,'WAIT',?,?,?,?,?,?,?,?,'beam',?,?,?)`,
+  ).bind(no, e.id, t, exp, JSON.stringify(ids), name, email, phone, q.base, q.disc, q.amt, q.code || null, clean(f.src, 40), 1, f.news ? 1 : 0).run();
+
+  if (q.amt === 0) {
+    // complimentary (100% code): no payment step, tickets are issued now
+    if (!q.code) fail('ราคาไม่ถูกต้อง / Invalid price');
+    const o = await env.DB.prepare('SELECT * FROM orders WHERE no=?').bind(no).first();
+    await confirm(env, e, o, 'comp:' + q.code);
+    await env.DB.prepare('UPDATE orders SET method=? WHERE no=?').bind('comp', no).run();
+    return { no, amt: 0, base: q.base, disc: q.disc, code: q.code, exp, beam: true, url: e.site_url, free: true };
+  }
+  let pay;
+  try {
+    pay = await beamCreate(env, { no, amt: q.amt, exp, desc: `${e.title} · ${no} · ${ids.length} seats`, redirect: e.site_url, origin, ev: e.id });
+  } catch (x) {
+    console.error('beam create failed', String(x));
+    await env.DB.prepare("UPDATE orders SET status='CANCELLED', note='beam create failed' WHERE no=?").bind(no).run();
+    await releaseOrder(env, e.id, no);
+    fail('เปิดหน้าชำระเงินไม่สำเร็จ ลองใหม่อีกครั้ง / Could not open the payment page, please try again');
+  }
+  await env.DB.prepare('UPDATE orders SET beam_id=?, beam_url=? WHERE no=?').bind(pay.id, pay.url, no).run();
+  await log(env, e.id, 'customer', 'hold', `${no} ${ids.join(' ')} ฿${q.amt}`);
+  return { no, amt: q.amt, base: q.base, disc: q.disc, code: q.code, exp, beam: true, url: pay.url };
+}
+
+async function nextNo(env, e) {
+  const r = await env.DB.prepare('INSERT INTO counters (name,n) VALUES (?,1) ON CONFLICT(name) DO UPDATE SET n=n+1 RETURNING n').bind(e.id).first();
+  return `${e.prefix}-${String(r.n).padStart(4, '0')}`;
+}
+
+async function releaseOrder(env, evId, no) {
+  await env.DB.prepare('UPDATE seats SET status=0, order_no=NULL, hold_exp=NULL WHERE event_id=? AND order_no=? AND status=1').bind(evId, no).run();
+}
+
+// ---------- payment confirmed ----------
+async function confirm(env, e, o, payRef) {
+  const t = now();
+  o = await env.DB.prepare('SELECT * FROM orders WHERE no=?').bind(o.no).first();
+  if (o.status === 'DONE') return { st: 'done', no: o.no };
+  if (o.status === 'PAID_LATE') return { st: 'paidlate', no: o.no };
+  const ids = JSON.parse(o.seats);
+  const qs = ids.map(() => '?').join(',');
+  // seats must still be this order's (normal case), or free again (paid just after the hold ran out)
+  const { results: got } = await env.DB.prepare(
+    `UPDATE seats SET status=2, order_no=?, hold_exp=NULL WHERE event_id=? AND id IN (${qs}) AND ((status IN (1,2) AND order_no=?) OR status=0 OR (status=1 AND hold_exp<?)) RETURNING id`,
+  ).bind(o.no, e.id, ...ids, o.no, t).all();
+  if (got.length !== ids.length) {
+    // money came in but some seats were sold to someone else meanwhile: keep what we got for staff to sort out
+    await env.DB.batch([
+      env.DB.prepare(`UPDATE seats SET status=0, order_no=NULL WHERE event_id=? AND order_no=? AND status=2`).bind(e.id, o.no),
+      env.DB.prepare("UPDATE orders SET status='PAID_LATE', paid_at=?, pay_ref=?, note='paid after seats were taken: refund or reseat' WHERE no=?").bind(t, payRef, o.no),
+    ]);
+    await log(env, e.id, 'system', 'PAID_LATE', o.no);
+    await alert(env, `${o.no} จ่ายแล้วแต่ที่นั่งถูกขายไปแล้ว / paid after seats were taken`);
+    return { st: 'paidlate', no: o.no };
+  }
+  const tk = ids.map(s => env.DB.prepare('INSERT INTO tickets (token,event_id,order_no,seat,name) VALUES (?,?,?,?,?)').bind(hex(12), e.id, o.no, s, o.name));
+  const r = await env.DB.batch([
+    env.DB.prepare("UPDATE orders SET status='DONE', paid_at=?, pay_ref=? WHERE no=? AND status!='DONE' RETURNING no").bind(t, payRef, o.no),
+    ...tk,
+    // only a paid order freezes prices; complimentary tickets don't
+    env.DB.prepare('UPDATE events SET price_lock=1 WHERE id=? AND price_lock=0 AND ?>0').bind(e.id, o.amt),
+  ]).catch(async x => { // two confirmations at once: the second one's tickets collide or find DONE
+    console.warn('confirm race', String(x)); return null;
+  });
+  if (r && r[0].results.length) {
+    await log(env, e.id, 'system', 'paid', `${o.no} ฿${o.amt} ${payRef}`);
+    await mail(env, e, o);
+  }
+  return { st: 'done', no: o.no };
+}
+
+async function checkBeam(env, e, o) {
+  try {
+    const p = await beamGet(env, o.beam_id);
+    if (p && p.status === 'PAID') await confirm(env, e, o, o.beam_id);
+  } catch (x) { console.warn('beam check failed', o.no, String(x)); }
+}
+
+async function beamWebhook(env, req) {
+  const raw = await req.text();
+  if (!(await beamVerify(env, raw, req.headers.get('x-beam-signature')))) return J({ ok: false }, 401);
+  let b = {};
+  try { b = JSON.parse(raw); } catch { return J({ ok: false }, 400); }
+  const ref = b.order?.referenceId || b.referenceId || '';
+  const linkId = b.paymentLinkId || b.sourceId || b.paymentLink?.id || '';
+  const o = await env.DB.prepare('SELECT * FROM orders WHERE no=? OR (beam_id=? AND beam_id!=\'\')').bind(ref, linkId).first();
+  if (!o) return J({ ok: true, note: 'unknown order' }); // 2xx so Beam stops retrying; logged below
+  const e = await event(env, o.event_id);
+  // never trust the body alone: ask Beam for the link's real status
+  await checkBeam(env, e, o);
+  await log(env, o.event_id, 'beam', 'webhook ' + (req.headers.get('x-beam-event') || ''), o.no);
+  return J({ ok: true });
+}
+
+// every minute: confirm paid links we missed, then release holds that ran out
+async function sweep(env) {
+  const t = now();
+  const { results } = await env.DB.prepare("SELECT * FROM orders WHERE status='WAIT' AND beam_id IS NOT NULL AND created > ?").bind(t - 6 * 3600e3).all();
+  for (const o of results) {
+    const e = await event(env, o.event_id);
+    await checkBeam(env, e, o);
+    const cur = await env.DB.prepare('SELECT status FROM orders WHERE no=?').bind(o.no).first();
+    if (cur.status === 'WAIT' && o.exp + 2 * 60e3 < t) { // 2 min grace for a payment finishing at the last second
+      await env.DB.prepare("UPDATE orders SET status='EXPIRED' WHERE no=? AND status='WAIT'").bind(o.no).run();
+      await releaseOrder(env, o.event_id, o.no);
+    }
+  }
+  await env.DB.batch([
+    env.DB.prepare("UPDATE orders SET status='EXPIRED' WHERE status='WAIT' AND exp < ?").bind(t - 2 * 60e3),
+    env.DB.prepare('UPDATE seats SET status=0, order_no=NULL, hold_exp=NULL WHERE status=1 AND hold_exp < ?').bind(t - 2 * 60e3),
+  ]);
+}
+
+// ---------- door ----------
+function pinOk(env, pin) { if (!env.STAFF_PIN || String(pin || '') !== String(env.STAFF_PIN)) fail('PIN ไม่ถูกต้อง / Wrong PIN'); }
+
+async function checkin(env, e, token, pin) {
+  if (!env.STAFF_PIN || String(pin || '') !== String(env.STAFF_PIN)) return { s: 'pin' };
+  token = clean(token, 40);
+  const t = now();
+  const r = await env.DB.prepare("UPDATE tickets SET checked_at=? WHERE token=? AND event_id=? AND status='ok' AND checked_at IS NULL RETURNING seat,name,order_no").bind(t, token, e.id).first();
+  if (r) return { s: 'ok', seat: label(r.seat), name: r.name, no: r.order_no, time: bkk(t) };
+  const x = await env.DB.prepare('SELECT * FROM tickets WHERE token=? AND event_id=?').bind(token, e.id).first();
+  if (x && x.status === 'ok') return { s: 'used', seat: label(x.seat), name: x.name, no: x.order_no, time: bkk(x.checked_at) };
+  return { s: 'invalid' };
+}
+
+// staff hold / release from the sales page (same as Apps Script adminSave): per seat, report the ones skipped
+async function staffHold(env, e, a) {
+  pinOk(env, a[0]);
+  const add = (a[1] || []).map(x => clean(x, 8)), rem = (a[2] || []).map(x => clean(x, 8)), note = clean(a[3], 60) || 'HOLD';
+  const st = [
+    ...add.map(id => env.DB.prepare('UPDATE seats SET status=3, tag=? WHERE event_id=? AND id=? AND (status=0 OR (status=1 AND hold_exp<?)) RETURNING id').bind(note, e.id, id, now())),
+    ...rem.map(id => env.DB.prepare('UPDATE seats SET status=0, tag=NULL WHERE event_id=? AND id=? AND status=3 RETURNING id').bind(e.id, id)),
+  ];
+  const res = st.length ? await env.DB.batch(st) : [];
+  const ok = res.map(r => r.results.length > 0);
+  const skipped = add.filter((_, i) => !ok[i]);
+  await log(env, e.id, 'staff', 'hold/release', `+${add.join(' ')} -${rem.join(' ')} ${note}`);
+  return { added: add.length - skipped.length, released: ok.slice(add.length).filter(Boolean).length, skipped };
+}
+
+// ---------- dashboard / admin (server-to-server, x-admin-key) ----------
+async function admin(env, req) {
+  if (!env.ADMIN_KEY || req.headers.get('x-admin-key') !== env.ADMIN_KEY) fail('forbidden');
+  const b = await req.json().catch(() => ({}));
+  const e = await event(env, clean(b.event, 30));
+  switch (b.api) {
+    case 'data': {
+      // same shape as the Apps Script dashboard reads from a booking sheet (see dash/apps-script/Dashboard.gs data_)
+      const t = now();
+      const [s, o, tk] = await env.DB.batch([
+        env.DB.prepare('SELECT id,status,hold_exp,tag FROM seats WHERE event_id=?').bind(e.id),
+        env.DB.prepare('SELECT * FROM orders WHERE event_id=? ORDER BY created').bind(e.id),
+        env.DB.prepare("SELECT seat,name,order_no,checked_at FROM tickets WHERE event_id=? AND status='ok'").bind(e.id),
+      ]);
+      const ST = { DONE: 'ยืนยันแล้ว / Paid', WAIT: 'รอชำระ / Waiting', EXPIRED: 'หมดเวลา / Expired', CANCELLED: 'ยกเลิก / Cancelled', PAID_LATE: 'จ่ายแล้วแต่ที่นั่งไม่ว่าง / Paid late' };
+      const iso = v => v ? new Date(v).toISOString() : '';
+      const orders = o.results.map(r => ({
+        id: r.no, t: iso(r.created), name: r.name || '', seats: JSON.parse(r.seats || '[]'), full: r.base,
+        paid: r.status === 'DONE' || r.status === 'PAID_LATE' ? r.amt : 0, st: ST[r.status] || r.status, ok: r.status === 'DONE',
+        at: iso(r.paid_at), code: r.code || '', disc: r.disc, pay: r.method || 'beam', src: r.src || '',
+        pm: r.method === 'comp' ? 'COMP' : '', fee: null, net: null, email: r.email || '', tel: r.phone || '', mail: r.mail_status || '',
+      }));
+      const scans = tk.results.filter(x => x.checked_at).map(x => [iso(x.checked_at), x.seat, x.name || '', x.order_no]).sort((a, b) => a[0] < b[0] ? 1 : -1);
+      const first = o.results.filter(r => r.status === 'DONE' && r.amt > 0).sort((a, b) => a.paid_at - b.paid_at)[0];
+      return {
+        now: new Date(t).toISOString(), price_lock: e.price_lock, first_paid: first ? { id: first.no, t: iso(first.paid_at) } : null,
+        seats: s.results.map(r => [r.id, r.status === 1 && r.hold_exp < t ? 0 : r.status, r.tag || '']),
+        orders, tix: { valid: tk.results.length, inn: scans.length, last: scans[0] ? scans[0][0] : '', scans: scans.slice(0, 2000) },
+      };
+    }
+    case 'seats': {
+      const t = now();
+      const { results } = await env.DB.prepare('SELECT id,status,hold_exp,tag FROM seats WHERE event_id=?').bind(e.id).all();
+      return { now: new Date(t).toISOString(), seats: results.map(r => [r.id, r.status === 1 && r.hold_exp < t ? 0 : r.status, r.tag || '']) };
+    }
+    case 'hold': { // staff hold / VIP from the dashboard: per seat, report seats someone else has
+      const ids = (b.seats || []).map(x => clean(x, 8)).slice(0, 60), tag = clean(b.tag, 120) || 'HOLD';
+      if (!ids.length) fail('noseats');
+      const res = await env.DB.batch(ids.map(id => env.DB.prepare(
+        'UPDATE seats SET status=3, tag=?, order_no=NULL, hold_exp=NULL WHERE event_id=? AND id=? AND (status=0 OR (status=1 AND hold_exp<?)) RETURNING id').bind(tag, e.id, id, now())));
+      const done = ids.filter((_, i) => res[i].results.length), failed = ids.filter((_, i) => !res[i].results.length);
+      await log(env, e.id, b.who || 'dashboard', 'hold', `+${done.join(' ')} ${tag}${failed.length ? ' · taken ' + failed.join(' ') : ''}`);
+      return { tag, seats: done, failed };
+    }
+    case 'release': {
+      const ids = (b.seats || []).map(x => clean(x, 8)).slice(0, 60);
+      const { results } = await env.DB.prepare(`SELECT id FROM seats WHERE event_id=? AND status=3 AND id IN (${ids.map(() => '?').join(',') || "''"})`).bind(e.id, ...ids).all();
+      const held = new Set(results.map(r => r.id)), bad = ids.filter(i => !held.has(i));
+      if (bad.length) fail('notheld:' + bad.join(','));
+      await env.DB.batch(ids.map(id => env.DB.prepare('UPDATE seats SET status=0, tag=NULL WHERE event_id=? AND id=? AND status=3').bind(e.id, id)));
+      await log(env, e.id, b.who || 'dashboard', 'release', ids.join(' '));
+      return { seats: ids };
+    }
+    case 'setEvent': { // open/close sales, test flag
+      const f = b.set || {};
+      await env.DB.prepare('UPDATE events SET sale_open=COALESCE(?,sale_open), sale_close=COALESCE(?,sale_close), test=COALESCE(?,test) WHERE id=?')
+        .bind(f.sale_open ?? null, f.sale_close ?? null, f.test ?? null, e.id).run();
+      await log(env, e.id, b.who || 'admin', 'setEvent', JSON.stringify(f));
+      return true;
+    }
+    case 'codeSave': {
+      const c = b.code || {};
+      await env.DB.prepare('INSERT OR REPLACE INTO codes (event_id,code,pct,active,once,max_seats,zones,expires,note) VALUES (?,?,?,?,?,?,?,?,?)')
+        .bind(e.id, clean(c.code, 40).toUpperCase(), Math.max(0, Math.min(100, c.pct | 0)), c.active === 0 ? 0 : 1, c.once ? 1 : 0, c.max_seats || null, c.zones ? JSON.stringify(c.zones) : null, c.expires || null, clean(c.note, 80)).run();
+      await log(env, e.id, b.who || 'admin', 'codeSave', c.code);
+      return true;
+    }
+    case 'resend': {
+      const o = await env.DB.prepare('SELECT * FROM orders WHERE no=? AND event_id=?').bind(clean(b.no, 20), e.id).first();
+      if (!o || o.status !== 'DONE') fail('not a paid order');
+      await mail(env, e, o);
+      return true;
+    }
+    default: fail('unknown admin api');
+  }
+}
+
+// ---------- outside services ----------
+// Ticket email: sent by a small Apps Script "mailer" (same template, invoice PDF and Drive archive as today).
+async function mail(env, e, o) {
+  if (!env.MAILER_URL) {
+    await env.DB.prepare("UPDATE orders SET mail_status='pending: no mailer set' WHERE no=?").bind(o.no).run();
+    return;
+  }
+  const { results } = await env.DB.prepare("SELECT token,seat FROM tickets WHERE order_no=? AND status='ok'").bind(o.no).all();
+  let st = 'sent';
+  try {
+    const r = await fetch(env.MAILER_URL, {
+      method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        key: env.MAILER_KEY, type: 'tickets', event: { id: e.id, title: e.title, when: e.when_text, venue: e.venue },
+        order: { no: o.no, name: o.name, email: o.email, phone: o.phone, base: o.base, disc: o.disc, amt: o.amt, code: o.code, paid_at: o.paid_at || now() },
+        tickets: results.map(t => ({ seat: t.seat, label: label(t.seat), qr: ticketUrl(env, t.token) })),
+      }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!j.ok) st = 'failed: ' + clean(j.error || r.status, 60);
+  } catch (x) { st = 'failed: ' + clean(String(x), 60); }
+  await env.DB.prepare('UPDATE orders SET mail_status=? WHERE no=?').bind(st + ' ' + bkk(now()), o.no).run();
+}
+
+async function alert(env, text) {
+  if (!env.MAILER_URL) return;
+  try { await fetch(env.MAILER_URL, { method: 'POST', body: JSON.stringify({ key: env.MAILER_KEY, type: 'alert', text }) }); } catch {}
+}
+
+async function log(env, evId, who, what, detail) {
+  await env.DB.prepare('INSERT INTO log (at,event_id,who,what,detail) VALUES (?,?,?,?,?)').bind(now(), evId, who, what, clean(detail, 500)).run();
+}
+
+// Test-only stand-in for the Beam page (BEAM_MODE=mock and a test event): one button that marks the order paid.
+async function mockPay(env, url, req) {
+  if (env.BEAM_MODE !== 'mock') return J({ ok: false, error: 'not found' }, 404);
+  const e = await event(env, clean(url.searchParams.get('ev'), 30));
+  if (!e.test) return J({ ok: false, error: 'not a test event' }, 403);
+  const o = await env.DB.prepare('SELECT * FROM orders WHERE no=? AND event_id=?').bind(clean(url.searchParams.get('no'), 20), e.id).first();
+  if (!o) return J({ ok: false, error: 'order not found' }, 404);
+  if (req.method === 'POST') {
+    await confirm(env, e, o, 'mock-' + hex(4));
+    return Response.redirect(e.site_url, 303);
+  }
+  const h = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+  return new Response(`<!doctype html><meta name=viewport content="width=device-width"><title>TEST payment</title>
+<body style="font:16px system-ui;max-width:420px;margin:40px auto;padding:0 16px">
+<p style="background:#ffe9a8;padding:8px">TEST MODE: no money moves</p>
+<h2>${h(e.title)}</h2><p>Order ${h(o.no)} · ${h(JSON.parse(o.seats).join(', '))}</p><p><b>฿${o.amt.toLocaleString()}</b></p>
+<form method=post><button style="font-size:18px;padding:12px 24px">Pay (test)</button></form>
+<p><a href="${h(e.site_url)}">Cancel and go back</a></p>`, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+}
+
+export const _test = { quote, label };
