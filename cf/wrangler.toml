@@ -8,7 +8,7 @@ workers_dev = true
 [[d1_databases]]
 binding = "DB"
 database_name = "operasiam-tickets"
-database_id = "REPLACE_AFTER_wrangler_d1_create"
+database_id = "415852e5-2073-46d4-8ecd-e65fd0732cbf"
 
 [triggers]
 crons = ["* * * * *"]   # every minute: confirm missed Beam payments, release expired holds

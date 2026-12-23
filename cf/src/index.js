@@ -298,7 +298,8 @@ async function confirm(env, e, o, payRef) {
   const r = await env.DB.batch([
     env.DB.prepare("UPDATE orders SET status='DONE', paid_at=?, pay_ref=? WHERE no=? AND status!='DONE' RETURNING no").bind(t, payRef, o.no),
     ...tk,
-    env.DB.prepare('UPDATE events SET price_lock=1 WHERE id=? AND price_lock=0').bind(e.id),
+    // only a paid order freezes prices; complimentary tickets don't
+    env.DB.prepare('UPDATE events SET price_lock=1 WHERE id=? AND price_lock=0 AND ?>0').bind(e.id, o.amt),
   ]).catch(async x => { // two confirmations at once: the second one's tickets collide or find DONE
     console.warn('confirm race', String(x)); return null;
   });

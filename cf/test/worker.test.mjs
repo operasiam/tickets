@@ -164,12 +164,17 @@ test('closed sales refuse holds', async () => {
 
 test('complimentary code: 0 baht order gets tickets at once, no payment step', async () => {
   await db.prepare("INSERT INTO codes (event_id,code,pct) VALUES (?, 'COMP-TEST', 100)").bind(EV).run();
+  await db.prepare("INSERT INTO codes (event_id,code,pct) VALUES ('jw2027', 'COMP-TEST', 100)").run();
+  const hj = await mf.dispatchFetch(`http://w.test/e/jw2027?api=hold&a=${encodeURIComponent(JSON.stringify([['1A13'], { ...buyer(9), code: 'COMP-TEST' }]))}`);
+  assert.equal((await hj.json()).ok, true);
   const h = await call('hold', ['1J13', '1J14'], { ...buyer(8), code: 'COMP-TEST' });
   assert.equal(h.ok, true, JSON.stringify(h));
   assert.equal(h.result.amt, 0);
   assert.equal(await seatSt('1J13'), 2);
   assert.equal((await call('orderStatus', h.result.no, 'b8@example.com')).result.st, 'done');
   assert.equal((await call('myTickets', h.result.no, 'b8@example.com')).result.tickets.length, 2);
+  const lk = await db.prepare("SELECT price_lock FROM events WHERE id='jw2027'").first();
+  assert.equal(lk.price_lock, 0);
 });
 
 test('serves a copy of the sales page wired to this Worker', async () => {
