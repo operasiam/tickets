@@ -17,6 +17,9 @@
  *   USERS      written by the Team page: {email: {role: 'admin'|'viewer', rights: [...], name}}
  *   ADMINS / VIEWERS  old comma lists, only used until the Team page saves USERS for the first time
  *   AUDIT_SHEET id of the audit-log spreadsheet (created automatically on first use)
+ *   CF_URL     Cloudflare Worker base URL (events with cf: their seats, orders and tickets live there)
+ *   CF_ADMIN_KEY  the Worker's ADMIN_KEY secret
+ *   SHEET_<event>  dashboard sheet of a Cloudflare event that has no booking sheet (made on first use)
  *
  * Deploy → New deployment → Web app · Execute as: Me · Who has access: Anyone
  */
@@ -39,13 +42,23 @@ var EVENTS = {
     sheet: '1_0WIpckN-pQesCuOxTfCfrFR0kPmraOqF13wygbV9Dw',
     earlyEnd: null,
     vipPrefix: 'FD27-VIP-',
+    cf: 'fidelio2027',   // booking runs on the Cloudflare Worker; this sheet keeps prices, VIP tab and AdminLog only
     zones: [['V', 'VIP', 4000, ''], ['P', 'Premium', 2000, ''], ['G', 'Gold', 1500, ''], ['S', 'Silver', 1000, ''], ['T', 'Standard', 600, '']]
   },
   jw2027: {
     sheet: '1pZTGaItxxtV0FFym3Nn6DvQ2sAQBUCz0q1Us2zVwuc8',
     earlyEnd: null,
     vipPrefix: 'JW27-VIP-',
+    cf: 'jw2027',
     zones: [['V', 'Super VIP', 4900, ''], ['P', 'Premium', 2900, ''], ['G', 'Gold', 1900, ''], ['S', 'Silver', 1500, ''], ['T', 'Standard', 900, '']]
+  },
+  love2027: {
+    sheet: null,          // no booking sheet: a dashboard sheet is made on first use (Script Property SHEET_love2027)
+    sheetName: 'Dashboard · Love Concert 14 Feb 2027',
+    earlyEnd: null,
+    vipPrefix: 'LV27-VIP-',
+    cf: 'love2027',
+    zones: [['3', 'Zone A', 1500, ''], ['1', 'Zone B', 1200, ''], ['2', 'Zone C', 900, '']]
   }
 };
 
@@ -106,7 +119,35 @@ function ev_(key) {
   var ev = EVENTS[key];
   if (!ev) throw new Error('unknown event');
   ev.key = key;
+  if (!ev.sheet) {
+    var props = PropertiesService.getScriptProperties(), pk = 'SHEET_' + key;
+    ev.sheet = props.getProperty(pk);
+    if (!ev.sheet) {
+      var lock = LockService.getScriptLock(); lock.waitLock(20000);
+      try {
+        ev.sheet = props.getProperty(pk);
+        if (!ev.sheet) { ev.sheet = SpreadsheetApp.create(ev.sheetName || key).getId(); props.setProperty(pk, ev.sheet); }
+      } finally { lock.releaseLock(); }
+    }
+  }
   return ev;
+}
+
+// ---------- Cloudflare events ----------
+// Seats, orders and tickets of an event with `cf` live in the Worker's database. The dashboard sheet keeps the
+// prices tab, the VIP & comps tab and AdminLog, exactly like the Sheets events.
+function cf_(ev, api, body) {
+  var props = PropertiesService.getScriptProperties();
+  var url = props.getProperty('CF_URL'), key = props.getProperty('CF_ADMIN_KEY');
+  if (!url || !key) throw new Error('Cloudflare not connected (CF_URL / CF_ADMIN_KEY)');
+  var payload = body || {}; payload.api = api; payload.event = ev.cf;
+  var res = UrlFetchApp.fetch(url.replace(/\/$/, '') + '/admin', {
+    method: 'post', contentType: 'application/json', headers: { 'x-admin-key': key },
+    payload: JSON.stringify(payload), muteHttpExceptions: true
+  });
+  var j = JSON.parse(res.getContentText() || '{}');
+  if (!j.ok) throw new Error(j.error || ('Cloudflare ' + res.getResponseCode()));
+  return j.result;
 }
 
 // ---------- sign-in ----------
@@ -343,6 +384,7 @@ function mask_(name) {
 }
 
 function data_(ev, user) {
+  if (ev.cf) return cfData_(ev, user);
   var ss = SpreadsheetApp.openById(ev.sheet);
   var admin = user.role === 'admin', contacts = user.can.indexOf('contacts') >= 0;
   var seats = seatRows_(ss);
@@ -385,6 +427,27 @@ function data_(ev, user) {
     orders: orders, vip: vip, log: log, tix: tix, other: otherRev_()[ev.key] || null };
 }
 
+function cfData_(ev, user) {
+  var admin = user.role === 'admin', contacts = user.can.indexOf('contacts') >= 0;
+  var d = cf_(ev, 'data');
+  var orders = d.orders.map(function (o) {
+    if (!admin) o.name = mask_(o.name);
+    if (!contacts) { delete o.email; delete o.tel; }
+    return o;
+  });
+  d.tix.scans = d.tix.scans.map(function (x) { return [x[0], x[1], admin ? x[2] : mask_(x[2]), x[3]]; });
+  var ss = SpreadsheetApp.openById(ev.sheet);
+  var vip = vipRows_(ss).map(function (v) { return v.o; });
+  var log = [];
+  if (user.can.indexOf('audit') >= 0) {
+    log = rows_(ss, LOG_TAB).slice(-40).reverse().map(function (r) {
+      return [iso_(r[0]), String(r[1]), String(r[2]), String(r[3]), String(r[4])];
+    });
+  }
+  return { now: d.now, earlyEnd: ev.earlyEnd, role: user.role, tier: user.tier, can: user.can, seats: d.seats,
+    orders: orders, vip: vip, log: log, tix: d.tix, other: otherRev_()[ev.key] || null, backend: 'cloudflare' };
+}
+
 // Seats: [id, status 0 free / 1 checking out / 2 sold / 3 held, tag]
 function seatRows_(ss) {
   return rows_(ss, 'Seats').filter(function (r) { return r[0]; }).map(function (r) {
@@ -395,7 +458,66 @@ function seatRows_(ss) {
 
 // Light call for the Seat Map page: seat states only, polled every few seconds while someone is selecting.
 function seats_(ev) {
+  if (ev.cf) return cf_(ev, 'seats');
   return { now: new Date().toISOString(), seats: seatRows_(SpreadsheetApp.openById(ev.sheet)) };
+}
+
+// hold / VIP / release for a Cloudflare event: the Worker takes each seat in one database step and lists the
+// seats a customer got first; the VIP tab and AdminLog stay in the dashboard sheet.
+function cfAdmin_(user, ev, op, p) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var ss = SpreadsheetApp.openById(ev.sheet), vipSh = vipSheet_(ss), logSh = logSheet_(ss), now = new Date();
+    var seats = (p.seats || []).map(String).filter(function (s) { return /^[0-9A-Z]{2,8}$/.test(s); });
+    if (!seats.length || seats.length > 60) throw new Error('noseats');
+    if (op === 'hold' || op === 'vip') {
+      var tag, guestName, stv, pr;
+      if (op === 'vip') {
+        guestName = clean_(p.guest, 120);
+        if (!guestName) throw new Error('noguest');
+        stv = VIP_STATUS.indexOf(p.st) >= 0 && p.st !== 'ยกเลิก' ? p.st : VIP_STATUS[0];
+        pr = stv === VIP_STATUS[0] ? 0 : Math.max(0, Number(p.price) || 0);
+        var n = 1;
+        vipRows_(ss).forEach(function (v) { var m = v.o.id.match(/(\d+)$/); if (m) n = Math.max(n, Number(m[1]) + 1); });
+        tag = ev.vipPrefix + ('000' + n).slice(-3);
+      } else {
+        tag = 'HOLD · ' + user.email.split('@')[0] + (p.note ? ' · ' + clean_(p.note, 80) : '');
+      }
+      var r = cf_(ev, 'hold', { seats: seats, tag: tag, who: user.email });
+      if (!r.seats.length) throw new Error('busy:' + r.failed.join(','));
+      if (op === 'vip') {
+        vipSh.appendRow([tag, now, clean_(p.group, 80), guestName, r.seats.join(', '), r.seats.length, pr,
+          pr * r.seats.length, stv, clean_(p.note, 500), user.email, now]);
+        logRow_(logSh, ev.key, [now, user.email, 'VIP / บัตรเชิญ', r.seats.join(', '), tag + ' · ' + guestName + ' · ' + stv + (pr ? ' · ฿' + pr : '')]);
+      } else {
+        logRow_(logSh, ev.key, [now, user.email, 'กันที่ / Hold', r.seats.join(', '), clean_(p.note, 200)]);
+      }
+      if (r.failed.length) logRow_(logSh, ev.key, [now, user.email, 'ไม่ได้ / Not saved (taken)', r.failed.join(', '), tag]);
+      return { tag: tag, seats: r.seats, failed: r.failed };
+    }
+    if (op === 'release') {
+      cf_(ev, 'release', { seats: seats, who: user.email });
+      vipRows_(ss).forEach(function (v) {
+        if (v.o.st === 'ยกเลิก') return;
+        var keep = v.o.seats.filter(function (s) { return seats.indexOf(s) < 0; });
+        if (keep.length === v.o.seats.length) return;
+        var gone = v.o.seats.filter(function (s) { return seats.indexOf(s) >= 0; });
+        var note = (v.o.note ? v.o.note + ' · ' : '') + 'ปล่อย ' + gone.join(', ');
+        if (keep.length) {
+          vipSh.getRange(v.row, 5, 1, 4).setValues([[keep.join(', '), keep.length, v.o.price, v.o.price * keep.length]]);
+          vipSh.getRange(v.row, 10, 1, 3).setValues([[note, v.o.by, now]]);
+        } else {
+          vipSh.getRange(v.row, 9, 1, 4).setValues([['ยกเลิก', note, v.o.by, now]]);
+        }
+      });
+      logRow_(logSh, ev.key, [now, user.email, 'ปล่อยที่ / Release', seats.join(', '), clean_(p.note, 200)]);
+      return { seats: seats };
+    }
+    throw new Error('unknown op');
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function vipSheet_(ss) {
@@ -498,7 +620,7 @@ function priceLock_(user, ev, why) {
 function lockState_(ev, ss) {
   var l = priceLocks_()[ev.key];
   if (l) return l;
-  var f = firstSale_(ss);
+  var f = ev.cf ? cf_(ev, 'data').first_paid : firstSale_(ss);
   if (!f) return null;
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { return setPriceLock_(ev, 'system', 'sale', f.id); } finally { lock.releaseLock(); }
@@ -582,6 +704,7 @@ function clean_(s, n) {
 function admin_(user, ev, op, p) {
   need_(user, op === 'vip' || op === 'vipUpdate' ? 'vip' : 'seats');
   p = p || {};
+  if (ev.cf && op !== 'vipUpdate') return cfAdmin_(user, ev, op, p);
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -691,7 +814,7 @@ function admin_(user, ev, op, p) {
 /** Run once from the editor to create the two tabs and test sheet access. */
 function setupTabs() {
   Object.keys(EVENTS).forEach(function (k) {
-    var ss = SpreadsheetApp.openById(EVENTS[k].sheet);
+    var ss = SpreadsheetApp.openById(ev_(k).sheet);
     vipSheet_(ss);
     logSheet_(ss);
   });

@@ -14,7 +14,7 @@ database_id = "415852e5-2073-46d4-8ecd-e65fd0732cbf"
 crons = ["* * * * *"]   # every minute: confirm missed Beam payments, release expired holds
 
 [vars]
-BEAM_MODE = "mock"      # mock | playground | live
+BEAM_MODE = "live"      # mock | playground | live (live with no Beam keys = paid orders refused; tests set mock themselves)
 BEAM_UNIT = "satang"    # check with one playground link before live
 DASH_URL = "https://script.google.com/macros/s/AKfycbwSObzNcreDV9Mj5humnfDqxCDrqDakcO67QftVZsAdIV7RddjEcHN_kf9wqjtNpLb5/exec"
 TICKET_URL = "https://tickets.maxproduction.co.th/t/"

@@ -194,3 +194,19 @@ test('Love Concert: New Year map, zones and prices, served page', async () => {
   assert.match(t, /const API='http:\/\/w\.test\/e\/love2027'/);
   assert.doesNotMatch(t, /fbevents|script\.google\.com/);
 });
+
+test('dashboard admin: data shape, hold and release', async () => {
+  const post = async body => (await (await mf.dispatchFetch('http://w.test/admin', { method: 'POST', headers: { 'x-admin-key': ADMIN }, body: JSON.stringify(body) })).json());
+  let r = await post({ api: 'hold', event: EV, seats: ['1K13', '1A13'], tag: 'HOLD · nath · test' });
+  assert.deepEqual(r.result.seats, ['1K13']);
+  assert.deepEqual(r.result.failed, ['1A13']);
+  const d = (await post({ api: 'data', event: EV })).result;
+  assert.deepEqual(d.seats.find(x => x[0] === '1K13'), ['1K13', 3, 'HOLD · nath · test']);
+  const paid = d.orders.find(o => o.seats.includes('1A13'));
+  assert.equal(paid.ok, true);
+  assert.equal(paid.paid, 4000);
+  assert.ok(d.first_paid);
+  assert.equal(d.tix.inn >= 1, true);
+  assert.equal((await post({ api: 'release', event: EV, seats: ['1A13'] })).ok, false);
+  assert.deepEqual((await post({ api: 'release', event: EV, seats: ['1K13'] })).result.seats, ['1K13']);
+});

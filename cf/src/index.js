@@ -388,12 +388,51 @@ async function admin(env, req) {
   const e = await event(env, clean(b.event, 30));
   switch (b.api) {
     case 'data': {
-      const [s, o, c] = await env.DB.batch([
-        env.DB.prepare('SELECT id,zone,status,tag,order_no FROM seats WHERE event_id=?').bind(e.id),
-        env.DB.prepare('SELECT no,created,status,seats,name,email,phone,base,disc,amt,code,src,paid_at,mail_status FROM orders WHERE event_id=? ORDER BY created').bind(e.id),
-        env.DB.prepare('SELECT COUNT(*) n, SUM(checked_at IS NOT NULL) inn FROM tickets WHERE event_id=? AND status=\'ok\'').bind(e.id),
+      // same shape as the Apps Script dashboard reads from a booking sheet (see dash/apps-script/Dashboard.gs data_)
+      const t = now();
+      const [s, o, tk] = await env.DB.batch([
+        env.DB.prepare('SELECT id,status,hold_exp,tag FROM seats WHERE event_id=?').bind(e.id),
+        env.DB.prepare('SELECT * FROM orders WHERE event_id=? ORDER BY created').bind(e.id),
+        env.DB.prepare("SELECT seat,name,order_no,checked_at FROM tickets WHERE event_id=? AND status='ok'").bind(e.id),
       ]);
-      return { event: e, zones: (await zones(env, e)).zones, seats: s.results, orders: o.results, tix: c.results[0] };
+      const ST = { DONE: 'ยืนยันแล้ว / Paid', WAIT: 'รอชำระ / Waiting', EXPIRED: 'หมดเวลา / Expired', CANCELLED: 'ยกเลิก / Cancelled', PAID_LATE: 'จ่ายแล้วแต่ที่นั่งไม่ว่าง / Paid late' };
+      const iso = v => v ? new Date(v).toISOString() : '';
+      const orders = o.results.map(r => ({
+        id: r.no, t: iso(r.created), name: r.name || '', seats: JSON.parse(r.seats || '[]'), full: r.base,
+        paid: r.status === 'DONE' || r.status === 'PAID_LATE' ? r.amt : 0, st: ST[r.status] || r.status, ok: r.status === 'DONE',
+        at: iso(r.paid_at), code: r.code || '', disc: r.disc, pay: r.method || 'beam', src: r.src || '',
+        pm: r.method === 'comp' ? 'COMP' : '', fee: null, net: null, email: r.email || '', tel: r.phone || '', mail: r.mail_status || '',
+      }));
+      const scans = tk.results.filter(x => x.checked_at).map(x => [iso(x.checked_at), x.seat, x.name || '', x.order_no]).sort((a, b) => a[0] < b[0] ? 1 : -1);
+      const first = o.results.filter(r => r.status === 'DONE' && r.amt > 0).sort((a, b) => a.paid_at - b.paid_at)[0];
+      return {
+        now: new Date(t).toISOString(), price_lock: e.price_lock, first_paid: first ? { id: first.no, t: iso(first.paid_at) } : null,
+        seats: s.results.map(r => [r.id, r.status === 1 && r.hold_exp < t ? 0 : r.status, r.tag || '']),
+        orders, tix: { valid: tk.results.length, inn: scans.length, last: scans[0] ? scans[0][0] : '', scans: scans.slice(0, 2000) },
+      };
+    }
+    case 'seats': {
+      const t = now();
+      const { results } = await env.DB.prepare('SELECT id,status,hold_exp,tag FROM seats WHERE event_id=?').bind(e.id).all();
+      return { now: new Date(t).toISOString(), seats: results.map(r => [r.id, r.status === 1 && r.hold_exp < t ? 0 : r.status, r.tag || '']) };
+    }
+    case 'hold': { // staff hold / VIP from the dashboard: per seat, report seats someone else has
+      const ids = (b.seats || []).map(x => clean(x, 8)).slice(0, 60), tag = clean(b.tag, 120) || 'HOLD';
+      if (!ids.length) fail('noseats');
+      const res = await env.DB.batch(ids.map(id => env.DB.prepare(
+        'UPDATE seats SET status=3, tag=?, order_no=NULL, hold_exp=NULL WHERE event_id=? AND id=? AND (status=0 OR (status=1 AND hold_exp<?)) RETURNING id').bind(tag, e.id, id, now())));
+      const done = ids.filter((_, i) => res[i].results.length), failed = ids.filter((_, i) => !res[i].results.length);
+      await log(env, e.id, b.who || 'dashboard', 'hold', `+${done.join(' ')} ${tag}${failed.length ? ' · taken ' + failed.join(' ') : ''}`);
+      return { tag, seats: done, failed };
+    }
+    case 'release': {
+      const ids = (b.seats || []).map(x => clean(x, 8)).slice(0, 60);
+      const { results } = await env.DB.prepare(`SELECT id FROM seats WHERE event_id=? AND status=3 AND id IN (${ids.map(() => '?').join(',') || "''"})`).bind(e.id, ...ids).all();
+      const held = new Set(results.map(r => r.id)), bad = ids.filter(i => !held.has(i));
+      if (bad.length) fail('notheld:' + bad.join(','));
+      await env.DB.batch(ids.map(id => env.DB.prepare('UPDATE seats SET status=0, tag=NULL WHERE event_id=? AND id=? AND status=3').bind(e.id, id)));
+      await log(env, e.id, b.who || 'dashboard', 'release', ids.join(' '));
+      return { seats: ids };
     }
     case 'setEvent': { // open/close sales, test flag
       const f = b.set || {};
