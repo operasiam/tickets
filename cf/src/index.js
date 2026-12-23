@@ -6,7 +6,8 @@
 import { beamCreate, beamGet, beamVerify } from './beam.js';
 import PAGE_FD from '../../fidelio/index.html';
 import PAGE_JW from '../../johnwilliams/index.html';
-const PAGES = { fidelio: ['fidelio2027', PAGE_FD], johnwilliams: ['jw2027', PAGE_JW] };
+import PAGE_LV from '../../love/index.html';
+const PAGES = { fidelio: ['fidelio2027', PAGE_FD], johnwilliams: ['jw2027', PAGE_JW], love: ['love2027', PAGE_LV] };
 
 const J = (o, s = 200, h = {}) => new Response(JSON.stringify(o), {
   status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', ...h },
@@ -34,7 +35,7 @@ export default {
       }
       if (url.pathname === '/beam/webhook' && req.method === 'POST') return await beamWebhook(env, req);
       // copies of the sales pages wired to this Worker, so the live site stays untouched while testing
-      const pg = url.pathname.match(/^\/(fidelio|johnwilliams)\/?$/);
+      const pg = url.pathname.match(/^\/(fidelio|johnwilliams|love)\/?$/);
       if (pg && req.method === 'GET') {
         if (!url.pathname.endsWith('/')) return Response.redirect(url.origin + url.pathname + '/', 301);
         const [ev, html] = PAGES[pg[1]];

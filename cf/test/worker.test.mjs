@@ -179,3 +179,13 @@ test('serves a copy of the sales page wired to this Worker', async () => {
   const j = await (await mf.dispatchFetch('http://w.test/johnwilliams/')).text();
   assert.match(j, /e\/jw2027'/);
 });
+
+test('Love Concert: New Year map, zones and prices, served page', async () => {
+  const c = await (await mf.dispatchFetch(`http://w.test/e/love2027?api=getConfig&a=[]`)).json();
+  assert.deepEqual(Object.fromEntries(Object.entries(c.result.zones).map(([k, z]) => [z.name, z.price])), { A: 1500, B: 1200, C: 900 });
+  const s = await (await mf.dispatchFetch(`http://w.test/e/love2027?api=getSeats&a=[]`)).json();
+  assert.equal(s.result.length, 330);
+  const t = await (await mf.dispatchFetch('http://w.test/love/')).text();
+  assert.match(t, /const API='http:\/\/w\.test\/e\/love2027'/);
+  assert.doesNotMatch(t, /fbevents|script\.google\.com/);
+});

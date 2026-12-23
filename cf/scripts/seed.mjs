@@ -37,4 +37,17 @@ for (const e of EVENTS) {
     out.push(`INSERT OR IGNORE INTO seats (event_id,id,zone,status,tag) VALUES\n${vals.slice(i, i + 200).join(',\n')};`);
   console.log(e.id, rows.length, 'seats,', rows.filter(r => KEPT_ROWS.has(r[2])).length, 'kept for TCC');
 }
+// Love Concert, Sun 14 Feb 2027 (Nath, 23 Dec 2026): same Banyan Tree map, zones and prices as the New Year
+// concert (vienna/index.html SEATS: [level,row,num,x,y,angle,zone]; id = level+row+num). Starts empty and closed.
+{
+  const ev = 'love2027';
+  const SEATS = JSON.parse(readFileSync('vienna/index.html', 'utf8').match(/const SEATS=(\[\[.*?\]\]);/)[1]);
+  out.push(`INSERT OR IGNORE INTO events (id,prefix,title,when_text,venue,site_url,max_seats,hold_min,bulk,price_src,test) VALUES (${[ev, 'LV27', 'Love Concert', 'Sunday 14 February 2027 · 7:00 PM', 'Banyan Ballroom, 10th Floor, Banyan Tree Bangkok', 'https://tickets.maxproduction.co.th/love/'].map(q).join(',')},10,15,'[[8,20],[4,15]]',NULL,1);`);
+  for (const [z, name, full] of [['3', 'A', 1500], ['1', 'B', 1200], ['2', 'C', 900]])
+    out.push(`INSERT OR IGNORE INTO zones (event_id,zone,name,full) VALUES (${q(ev)},${q(z)},${q(name)},${full});`);
+  const vals = SEATS.map(([l, r, n, , , , z]) => `(${q(ev)},${q(l + r + n)},${q(String(z))},0,NULL)`);
+  for (let i = 0; i < vals.length; i += 200)
+    out.push(`INSERT OR IGNORE INTO seats (event_id,id,zone,status,tag) VALUES\n${vals.slice(i, i + 200).join(',\n')};`);
+  console.log(ev, SEATS.length, 'seats');
+}
 writeFileSync('cf/seed.sql', out.join('\n') + '\n');
