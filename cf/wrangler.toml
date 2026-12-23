@@ -22,3 +22,8 @@ TICKET_URL = "https://tickets.maxproduction.co.th/t/"
 
 # Secrets (wrangler secret put NAME), never in this file:
 #   STAFF_PIN, ADMIN_KEY, MAILER_KEY, BEAM_MERCHANT, BEAM_KEY, BEAM_WEBHOOK_KEY
+
+[[rules]]               # the Worker serves test copies of the sales pages at /fidelio/ and /johnwilliams/
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true

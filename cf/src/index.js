@@ -4,6 +4,9 @@
 // Calls: GET /e/<event>?api=<fn>&a=<JSON array>  ->  {ok:true,result} | {ok:false,error}
 // Seat status: 0 free · 1 held while paying · 2 sold · 3 kept by staff
 import { beamCreate, beamGet, beamVerify } from './beam.js';
+import PAGE_FD from '../../fidelio/index.html';
+import PAGE_JW from '../../johnwilliams/index.html';
+const PAGES = { fidelio: ['fidelio2027', PAGE_FD], johnwilliams: ['jw2027', PAGE_JW] };
 
 const J = (o, s = 200, h = {}) => new Response(JSON.stringify(o), {
   status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', ...h },
@@ -30,6 +33,15 @@ export default {
         return J({ ok: true, result });
       }
       if (url.pathname === '/beam/webhook' && req.method === 'POST') return await beamWebhook(env, req);
+      // copies of the sales pages wired to this Worker, so the live site stays untouched while testing
+      const pg = url.pathname.match(/^\/(fidelio|johnwilliams)\/?$/);
+      if (pg && req.method === 'GET') {
+        if (!url.pathname.endsWith('/')) return Response.redirect(url.origin + url.pathname + '/', 301);
+        const [ev, html] = PAGES[pg[1]];
+        return new Response(html.replace("const API='';", `const API='${url.origin}/e/${ev}';`)
+          .replaceAll('../og/', 'https://tickets.maxproduction.co.th/og/'),
+          { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+      }
       if (url.pathname === '/mock/pay') return await mockPay(env, url, req);
       if (url.pathname === '/admin' && req.method === 'POST') return J({ ok: true, result: await admin(env, req) });
       if (url.pathname === '/') return J({ ok: true, result: 'Opera Siam tickets' });
@@ -228,6 +240,14 @@ async function hold(env, e, ids, f, origin) {
      VALUES (?,?,?,?,'WAIT',?,?,?,?,?,?,?,?,'beam',?,?,?)`,
   ).bind(no, e.id, t, exp, JSON.stringify(ids), name, email, phone, q.base, q.disc, q.amt, q.code || null, clean(f.src, 40), 1, f.news ? 1 : 0).run();
 
+  if (q.amt === 0) {
+    // complimentary (100% code): no payment step, tickets are issued now
+    if (!q.code) fail('ราคาไม่ถูกต้อง / Invalid price');
+    const o = await env.DB.prepare('SELECT * FROM orders WHERE no=?').bind(no).first();
+    await confirm(env, e, o, 'comp:' + q.code);
+    await env.DB.prepare('UPDATE orders SET method=? WHERE no=?').bind('comp', no).run();
+    return { no, amt: 0, base: q.base, disc: q.disc, code: q.code, exp, beam: true, url: e.site_url, free: true };
+  }
   let pay;
   try {
     pay = await beamCreate(env, { no, amt: q.amt, exp, desc: `${e.title} · ${no} · ${ids.length} seats`, redirect: e.site_url, origin, ev: e.id });

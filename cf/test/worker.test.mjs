@@ -11,8 +11,8 @@ const EV = 'fidelio2027', PIN = '2468', ADMIN = 'adm-test-key', WHK = 'KOFELguf5
 
 before(async () => {
   mf = new Miniflare({
-    modules: true, modulesRoot: ROOT, scriptPath: ROOT + 'src/index.js',
-    modulesRules: [{ type: 'ESModule', include: ['**/*.js'] }],
+    modules: true, modulesRoot: ROOT + '..', scriptPath: ROOT + 'src/index.js',
+    modulesRules: [{ type: 'ESModule', include: ['**/*.js'] }, { type: 'Text', include: ['**/*.html'] }],
     compatibilityDate: '2026-07-01',
     d1Databases: ['DB'],
     bindings: { BEAM_MODE: 'mock', STAFF_PIN: PIN, ADMIN_KEY: ADMIN, BEAM_WEBHOOK_KEY: WHK, SEAT_CACHE: '0' },
@@ -108,10 +108,10 @@ test('Family discount: 5 seats = 30% off', async () => {
 });
 
 test('once-only code: blocked while someone pays with it, free again after the order expires', async () => {
-  await db.prepare("INSERT INTO codes (event_id,code,pct,once) VALUES (?, 'CAST-1', 100, 1)").bind(EV).run();
-  assert.equal((await call('checkCode', 'cast-1', 1)).result.pct, 100);
+  await db.prepare("INSERT INTO codes (event_id,code,pct,once) VALUES (?, 'CAST-1', 50, 1)").bind(EV).run();
+  assert.equal((await call('checkCode', 'cast-1', 1)).result.pct, 50);
   const h = await call('hold', ['1E13'], { ...buyer(5), code: 'CAST-1' });
-  assert.equal(h.result.amt, 0);
+  assert.equal(h.result.amt, h.result.base / 2);
   assert.equal((await call('checkCode', 'CAST-1', 1)).ok, false);
   // hold runs out without payment -> cron expires it -> code works again (the Carols bug)
   await db.prepare('UPDATE orders SET exp=? WHERE no=?').bind(Date.now() - 600e3, h.result.no).run();
@@ -160,4 +160,22 @@ test('closed sales refuse holds', async () => {
   const r = await call('hold', ['1H13'], buyer(7));
   assert.equal(r.ok, false);
   await db.prepare("UPDATE events SET sale_open='2020-01-01T00:00:00Z' WHERE id=?").bind(EV).run();
+});
+
+test('complimentary code: 0 baht order gets tickets at once, no payment step', async () => {
+  await db.prepare("INSERT INTO codes (event_id,code,pct) VALUES (?, 'COMP-TEST', 100)").bind(EV).run();
+  const h = await call('hold', ['1J13', '1J14'], { ...buyer(8), code: 'COMP-TEST' });
+  assert.equal(h.ok, true, JSON.stringify(h));
+  assert.equal(h.result.amt, 0);
+  assert.equal(await seatSt('1J13'), 2);
+  assert.equal((await call('orderStatus', h.result.no, 'b8@example.com')).result.st, 'done');
+  assert.equal((await call('myTickets', h.result.no, 'b8@example.com')).result.tickets.length, 2);
+});
+
+test('serves a copy of the sales page wired to this Worker', async () => {
+  const t = await (await mf.dispatchFetch('http://w.test/fidelio/')).text();
+  assert.match(t, /const API='http:\/\/w\.test\/e\/fidelio2027'/);
+  assert.doesNotMatch(t, /\.\.\/og\//);
+  const j = await (await mf.dispatchFetch('http://w.test/johnwilliams/')).text();
+  assert.match(j, /e\/jw2027'/);
 });
