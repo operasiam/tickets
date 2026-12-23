@@ -1,0 +1,12 @@
+{
+  "name": "operasiam-tickets-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "seed": "node scripts/seed.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "miniflare": "^4.0.0"
+  }
+}
