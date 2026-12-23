@@ -17,7 +17,7 @@
  *   USERS      written by the Team page: {email: {role: 'admin'|'viewer', rights: [...], name}}
  *   ADMINS / VIEWERS  old comma lists, only used until the Team page saves USERS for the first time
  *   AUDIT_SHEET id of the audit-log spreadsheet (created automatically on first use)
- *   CF_URL     Cloudflare Worker base URL (events with cf: their seats, orders and tickets live there)
+ *   CF_URL     Cloudflare Worker base URL (optional; default operasiam-tickets.maxproduction-co-ltd.workers.dev)
  *   CF_ADMIN_KEY  the Worker's ADMIN_KEY secret
  *   SHEET_<event>  dashboard sheet of a Cloudflare event that has no booking sheet (made on first use)
  *
@@ -138,8 +138,8 @@ function ev_(key) {
 // prices tab, the VIP & comps tab and AdminLog, exactly like the Sheets events.
 function cf_(ev, api, body) {
   var props = PropertiesService.getScriptProperties();
-  var url = props.getProperty('CF_URL'), key = props.getProperty('CF_ADMIN_KEY');
-  if (!url || !key) throw new Error('Cloudflare not connected (CF_URL / CF_ADMIN_KEY)');
+  var url = props.getProperty('CF_URL') || 'https://operasiam-tickets.maxproduction-co-ltd.workers.dev', key = props.getProperty('CF_ADMIN_KEY');
+  if (!key) throw new Error('Cloudflare not connected (Script Property CF_ADMIN_KEY)');
   var payload = body || {}; payload.api = api; payload.event = ev.cf;
   var res = UrlFetchApp.fetch(url.replace(/\/$/, '') + '/admin', {
     method: 'post', contentType: 'application/json', headers: { 'x-admin-key': key },
