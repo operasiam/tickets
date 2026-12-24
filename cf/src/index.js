@@ -386,7 +386,23 @@ async function admin(env, req) {
   if (!env.ADMIN_KEY || req.headers.get('x-admin-key') !== env.ADMIN_KEY) fail('forbidden');
   const b = await req.json().catch(() => ({}));
   const e = await event(env, clean(b.event, 30));
-  switch (b.api) {
+  // dashboard reads (data, seats) are cached 30 s per event so open dashboard tabs don't re-read every seat row
+  // each minute (D1 free plan: 5M rows read per day); staff writes below clear the cache at once
+  const cache = caches.default, ck = api => new Request(`https://cache.local/admin/${e.id}/${api}`);
+  if ((b.api === 'data' || b.api === 'seats') && env.SEAT_CACHE !== '0') {
+    const hit = await cache.match(ck(b.api));
+    if (hit) return await hit.json();
+    const out = await adminRead(env, e, b.api);
+    await cache.put(ck(b.api), new Response(JSON.stringify(out), { headers: { 'cache-control': 'max-age=30' } }));
+    return out;
+  }
+  if (['hold', 'release', 'setEvent'].includes(b.api)) await Promise.all(['data', 'seats'].map(a => cache.delete(ck(a))));
+  if (b.api === 'data' || b.api === 'seats') return adminRead(env, e, b.api);
+  return adminWrite(env, e, b);
+}
+
+async function adminRead(env, e, api) {
+  switch (api) {
     case 'data': {
       // same shape as the Apps Script dashboard reads from a booking sheet (see dash/apps-script/Dashboard.gs data_)
       const t = now();
@@ -416,6 +432,11 @@ async function admin(env, req) {
       const { results } = await env.DB.prepare('SELECT id,status,hold_exp,tag FROM seats WHERE event_id=?').bind(e.id).all();
       return { now: new Date(t).toISOString(), seats: results.map(r => [r.id, r.status === 1 && r.hold_exp < t ? 0 : r.status, r.tag || '']) };
     }
+  }
+}
+
+async function adminWrite(env, e, b) {
+  switch (b.api) {
     case 'hold': { // staff hold / VIP from the dashboard: per seat, report seats someone else has
       const ids = (b.seats || []).map(x => clean(x, 8)).slice(0, 60), tag = clean(b.tag, 120) || 'HOLD';
       if (!ids.length) fail('noseats');

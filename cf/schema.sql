@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS seats (
   PRIMARY KEY (event_id, id)
 );
 CREATE INDEX IF NOT EXISTS seats_order ON seats(order_no);
+-- the every-minute sweep looks for running-out holds (status 1); without this it read every seat row each minute
+CREATE INDEX IF NOT EXISTS seats_hold ON seats(status, hold_exp);
 
 CREATE TABLE IF NOT EXISTS orders (
   no TEXT PRIMARY KEY,              -- 'FD27-0001'
@@ -55,6 +57,7 @@ CREATE TABLE IF NOT EXISTS orders (
 );
 CREATE INDEX IF NOT EXISTS orders_event ON orders(event_id, status);
 CREATE INDEX IF NOT EXISTS orders_beam ON orders(beam_id);
+CREATE INDEX IF NOT EXISTS orders_wait ON orders(status, exp);
 
 CREATE TABLE IF NOT EXISTS tickets (
   token TEXT PRIMARY KEY,           -- 24 hex chars, inside the QR
