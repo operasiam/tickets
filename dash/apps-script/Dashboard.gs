@@ -58,7 +58,7 @@ var EVENTS = {
     earlyEnd: null,
     vipPrefix: 'LV27-VIP-',
     cf: 'love2027',
-    zones: [['3', 'Zone A', 1500, ''], ['1', 'Zone B', 1200, ''], ['2', 'Zone C', 900, '']]
+    zones: [['3', 'Zone A', 2400, 2000], ['1', 'Zone B', 1500, 1250], ['2', 'Zone C', 900, 750]]
   }
 };
 

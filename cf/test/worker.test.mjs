@@ -185,12 +185,13 @@ test('serves a copy of the sales page wired to this Worker', async () => {
   assert.match(j, /e\/jw2027'/);
 });
 
-test('Love Concert: New Year map, zones and prices, served page', async () => {
+test('Valentine Gala (love2027): New Year map, own zones, Early Bird prices, served page', async () => {
   const c = await (await mf.dispatchFetch(`http://w.test/e/love2027?api=getConfig&a=[]`)).json();
-  assert.deepEqual(Object.fromEntries(Object.entries(c.result.zones).map(([k, z]) => [z.name, z.price])), { A: 1500, B: 1200, C: 900 });
+  assert.deepEqual(Object.fromEntries(Object.entries(c.result.zones).map(([k, z]) => [z.name, [z.price, z.full]])), { A: [2000, 2400], B: [1250, 1500], C: [750, 900] });
   const s = await (await mf.dispatchFetch(`http://w.test/e/love2027?api=getSeats&a=[]`)).json();
   assert.equal(s.result.length, 330);
   const t = await (await mf.dispatchFetch('http://w.test/love/')).text();
+  assert.match(t, /WEST SIDE STORY/);
   assert.match(t, /const API='http:\/\/w\.test\/e\/love2027'/);
   assert.doesNotMatch(t, /fbevents|script\.google\.com/);
 });
