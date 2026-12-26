@@ -89,6 +89,8 @@ svg text{font-family:inherit}
 .srcrow{display:grid;grid-template-columns:minmax(150px,230px) 1fr 96px;gap:10px;align-items:center;padding:5px 0;font-size:14px}
 .srcrow .b{height:14px;border-radius:0 4px 4px 0;background:var(--zB);min-width:2px}
 .srcrow .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink2)}
+#frng button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.srcrow.fst{grid-template-columns:minmax(150px,230px) 1fr 110px}.srcrow.fst .b{background:var(--acc)}.fdrop{display:grid;grid-template-columns:minmax(150px,230px) 1fr;gap:10px;font-size:12.5px;color:var(--ink2);min-height:6px}.fdrop.big{font-weight:700;color:var(--ink)}
 .srcg{display:flex;justify-content:space-between;margin:12px 0 2px;padding-top:8px;border-top:1px solid var(--line,#ece6dc);font-size:12.5px;font-weight:700;color:var(--ink);text-transform:uppercase;letter-spacing:.04em}.srcg:first-child{margin-top:0;border-top:0;padding-top:0}.srcg span{color:var(--ink2);text-transform:none;letter-spacing:0}
 .srcrow.in>span:first-child{padding-left:12px}.srcrow.ad .b{background:var(--acc)}.srcrow.ln .b{background:#06c755}
 #srctab tr.grp td{background:#f6f1ea;font-weight:700}#srctab tr.in td:first-child{padding-left:22px}
@@ -125,7 +127,7 @@ dialog::backdrop{background:#1f1a3866}
 dialog label{display:block;font-size:12.5px;color:var(--ink2);margin:10px 0 4px}
 dialog input,dialog select{width:100%}
 dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
-@media(max-width:1000px){.kpis{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.srcrow{grid-template-columns:110px 1fr 80px}}
+@media(max-width:1000px){.kpis{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.srcrow{grid-template-columns:110px 1fr 80px}.srcrow.fst{grid-template-columns:128px 1fr 92px}.fdrop{grid-template-columns:128px 1fr}}
 a.hbtn{color:var(--ink2);font-size:13px;text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:7px 11px}
 .hhome{color:var(--acc);border-color:#efc2ae;font-weight:600}.onw{position:relative}.onb{background:none;cursor:pointer;display:inline-flex;align-items:center;gap:7px}.ond{width:8px;height:8px;border-radius:50%;background:#3ddc84;box-shadow:0 0 0 3px #3ddc8433;display:inline-block}
 .onp{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:280px;max-width:340px;background:var(--card,#ffffff);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 12px 30px #2a1f5c22;text-align:left}.onp h4{margin:0 0 6px;font-size:13px;color:var(--ink2)}.onr{display:flex;gap:9px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line)}.onr:first-of-type{border-top:0}.onr b{font-size:14px}.onr small{display:block;color:var(--mute);font-size:12px}.onr .ond{margin-top:6px;flex:none}.onr .pill{padding:1px 8px;font-size:11px;border-radius:20px;vertical-align:2px}.onr .ond.idle{background:#e6b54a;box-shadow:0 0 0 3px #e6b54a33}a.hbtn:hover{color:var(--ink);border-color:#e6a68b}
@@ -337,6 +339,12 @@ a{color:var(--acc)}
 
 <section class="pg" id="pg-prices"><div class="card"><h2>Ticket prices</h2><div class="hint">Admins with the Prices right can change prices while the event is a draft. Prices lock for good when the first ticket is sold, or when someone presses <b>Published</b> or <b>Ads are out</b> below. Every change is saved in the audit log.</div>
 <div id="plock"></div><div class="tw"><table id="ptab"></table></div><div id="pfoot"></div><div class="msg" id="pmsg"></div></div></section>
+<section class="pg" id="pg-funnel"><div class="tb" style="margin-bottom:12px"><span id="frng"></span><select id="fsrc" aria-label="Source"></select><select id="fdev" aria-label="Device"><option value="">All devices</option><option value="m">Phone / tablet</option><option value="d">Computer</option><option value="a">Inside an app (Facebook, IG, LINE)</option></select></div>
+<div class="kpis" id="fkpi" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
+<div class="card" style="margin-bottom:14px"><h2>Where buyers drop off</h2><div class="hint">People who reached each step on the sales page, and how many left before the next one</div><div id="fbars"></div></div>
+<div class="card" style="margin-bottom:14px"><h2>By source</h2><div class="hint">Same steps, split by the ?src= tag in the link each person came from (remembered for 30 days)</div><div class="tw"><table id="fsrct"></table></div></div>
+<div class="card"><h2>Problems on the page</h2><div class="tw"><table id="fprob"></table></div><div class="hint" style="margin-top:10px">One person = one browser, so someone who uses a phone and a computer counts as two. “Paid” counts buyers who came back to the page after paying; the exact number of paid orders is in Sales by source. No names or contact details are recorded. Staff signed in to this dashboard on the same browser are left out.</div></div></section>
+
 <section class="pg" id="pg-pixel"><div class="card" style="margin-bottom:14px"><h2>Sales by source</h2><div class="hint">From the ?src= tag in links (e.g. partner links like ?src=thaiger) and the Meta Pixel campaign tags · online paid orders · partners show from 0 before their first sale</div><div id="src"></div></div>
 <div class="card"><h2>Source detail</h2><div class="tw"><table id="srctab"></table></div><div class="hint" style="margin-top:10px">¹ Orders of 18–19 Dec, before per-channel link tracking was switched on, are attributed by purchase time and buyer list: Email = buyer is on the Daiku mailing list, LINE = bought minutes after the LINE broadcast, Meta ad · Early Bird = bought while only the Early Bird Meta ads and page posts were running. From 20 Dec every ad, email and LINE link carries its own tag.</div></div></section>
 
@@ -430,7 +438,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const B=n=>'฿'+Math.round(n).toLocaleString('en-US');
 const B2=n=>'฿'+(Math.round(n*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-const SRCN={fb:'Facebook',ig:'Instagram',tt:'TikTok',line:'LINE (rich message / menu)',direct:'Direct',email:'Email',ad1:'Meta Ad 1',ad2:'Meta Ad 2','meta-earlybird':'Meta ad · Early Bird ¹',facebook:'Facebook / Instagram (link or ad, untagged)','line-app':'LINE (link without tag)','meta-bytime':'Meta ad · Early Bird ¹','meta-ny27-1':'Meta ad · NY27-1 Warm','meta-ny27-2':'Meta ad · NY27-2 Expats EN','meta-ny27-3':'Meta ad · NY27-3 Family','email-daiku':'Email (Daiku list) ¹','line-bytime':'LINE broadcast · 18 Dec ¹','line-broadcast':'LINE broadcast',thaiger:'The Thaiger',mailing:'Mailing list (Somtow)','line-oa':'LINE Official Account',door:'At the door'};
+const SRCN={fb:'Facebook',ig:'Instagram',tt:'TikTok',line:'LINE (rich message / menu)',direct:'Direct',email:'Email',ad1:'Meta Ad 1',ad2:'Meta Ad 2','meta-earlybird':'Meta ad · Early Bird ¹',facebook:'Facebook / Instagram (link or ad, untagged)','line-app':'LINE (link without tag)','meta-bytime':'Meta ad · Early Bird ¹','meta-ny27-1':'Meta ad · NY27-1 Warm','meta-ny27-2':'Meta ad · NY27-2 Expats EN','meta-ny27-3':'Meta ad · NY27-3 Family','meta-ny27-1-reg':'Meta ad · NY27-1 Warm (regular price)','meta-ny27-2-reg':'Meta ad · NY27-2 Expats EN (regular price)','meta-ny27-3-reg':'Meta ad · NY27-3 Family (regular price)','email-daiku':'Email (Daiku list) ¹','line-bytime':'LINE broadcast · 18 Dec ¹','line-broadcast':'LINE broadcast',thaiger:'The Thaiger',mailing:'Mailing list (Somtow)','line-oa':'LINE Official Account',door:'At the door'};
 // partner links per event: always listed on Sales by source, even at 0
 const PARTNERS={nyc2027:['thaiger','mailing'],carols2026:['line-oa']};
 const srcName=x=>{x=String(x||'').trim();if(!x||/^ตรง/.test(x))return 'Direct';const k=x.toLowerCase();if(SRCN[k])return SRCN[k];const m=k.match(/^([a-z]+?)(\d+)$/);if(m&&SRCN[m[1]])return SRCN[m[1]]+' '+m[2];return x};
@@ -452,7 +460,7 @@ const netOf=o=>o.paid/(1+VAT)-feeOf(o);
 const can=r=>!!(ME&&ME.can&&ME.can.includes(r)),SE=()=>!!D&&(can('seats')||can('vip')),OWN=()=>!!(ME&&ME.tier==='owner');
 
 // ---- state ----
-const PAGES=['overview','trends','analytics','orders','seatmap','checkin','prices','pixel','promo','refunds','details'];
+const PAGES=['overview','trends','analytics','orders','seatmap','checkin','prices','funnel','pixel','promo','refunds','details'];
 let ROUTE={ev:null,pg:'home'},EVK='',EV=null,D=null,ME=null,TOKEN=localStorage.getItem('dses')||'',SEL=new Set(),LOST=[],busy=false,ALL={};
 let seats=[],byId={},ROOMX='',mapBuilt=false;
 // Only seats that exist on the event's seat map count. The Seats tab can keep old rows (e.g. Carols rows M-N, removed from the map; row L is back since Dec 21)
@@ -495,7 +503,7 @@ const IC={all:'<path d="M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z"/>',o
 const ic=k=>'<svg viewBox="0 0 24 24">'+IC[k]+'</svg>';
 function side(){const e='#/'+EVK+'/',a=(pg,lab,icon,cls,soon)=>'<a href="'+e+pg+'" class="'+(ROUTE.pg===pg?'on ':'')+(cls||'')+(soon?' soon':'')+'">'+(icon?ic(icon):'')+lab+(soon?'<small>part 2</small>':'')+'</a>';
   $('side').innerHTML='<div class="brand">OPERA SIAM</div><a href="#/">'+ic('all')+'All events</a><div class="sh">'+evTitle(EVK)+'</div>'+a('overview','Overview','overview')+a('trends','Sales trends','trends')+a('analytics','Analytics','analytics')+a('orders','Orders','orders')+a('seatmap','Seat map','seatmap')+a('checkin','Check-in / scan logs','checkin')+a('prices','Ticket prices','prices')+
-   '<div class="sh">Marketing tools</div>'+a('promo','Promo codes','mkt','sub',1)+a('pixel','Sales by source / Meta Pixel','mkt','sub')+(OWN()||can('audit')?'<div class="sh">Admin</div>'+(OWN()?'<a href="#/team">'+ic('details')+'Team &amp; permissions</a>':'')+(can('audit')?'<a href="#/audit">'+ic('orders')+'Audit log</a>':''):'')+'<div class="sh">Coming next</div>'+a('refunds','Refunds','refunds','',1)+a('details','Event details & page','details','',1)}
+   '<div class="sh">Marketing tools</div>'+a('promo','Promo codes','mkt','sub',1)+(EVK==='nyc2027'?a('funnel','Where buyers drop off','mkt','sub'):'')+a('pixel','Sales by source / Meta Pixel','mkt','sub')+(OWN()||can('audit')?'<div class="sh">Admin</div>'+(OWN()?'<a href="#/team">'+ic('details')+'Team &amp; permissions</a>':'')+(can('audit')?'<a href="#/audit">'+ic('orders')+'Audit log</a>':''):'')+'<div class="sh">Coming next</div>'+a('refunds','Refunds','refunds','',1)+a('details','Event details & page','details','',1)}
 function onRoute(){const r=parseHash();if(r.pg==='prices')PR=null;if(r.ev&&r.ev!==EVK){setEv(r.ev);SEL.clear();LOST=[];HIT.clear();admMsg='';doorReset();D=ALL[r.ev]||null}ROUTE=r;
   document.body.classList.toggle('inev',!!r.ev);if(!r.ev)$('mapchk').hidden=true;document.querySelectorAll('.pg').forEach(p=>p.classList.toggle('on',p.id==='pg-'+r.pg));
   const slot=r.pg==='seatmap'?'sm':'ov';$(slot+'-map').appendChild($('mapcard'));$(slot+'-adm').append($('adm'),$('door'));
@@ -528,7 +536,7 @@ async function load(){const k=EVK;try{const d=await api('data',k);mapCheck(k,d.s
 async function loadAll(){try{const ks=Object.keys(EVENTS),r=await Promise.all(ks.map(k=>api('data',k).catch(e=>{if(e.message==='signin'||String(e.message).startsWith('notallowed'))throw e;return null})));if(!r.some(Boolean))throw new Error('no data');ks.forEach((k,i)=>{if(!r[i])return;mapCheck(k,r[i].seats);r[i].seats=onMap(k,r[i].seats);ALL[k]=r[i]});$('live').classList.remove('off');if(!ROUTE.ev)renderHome()}catch(e){if(signinErr(e))return;$('live').classList.add('off');$('upd').textContent='Could not load, retrying'}}
 setInterval(()=>{if(!ME||busy||document.visibilityState!=='visible'||ROUTE.pg==='team'||ROUTE.pg==='audit')return;ROUTE.ev?(D&&load()):loadAll()},60000);
 // ---- who is online now: ping every 60 s while the tab is visible ----
-let ONL=null;const PGL={home:'All events',overview:'Overview',trends:'Sales trends',analytics:'Analytics',orders:'Orders',seatmap:'Seat map',checkin:'Check-in',prices:'Ticket prices',pixel:'Meta Pixel',promo:'Promo codes',refunds:'Refunds',details:'Event details',team:'Team & permissions',audit:'Audit log'};
+let ONL=null;const PGL={home:'All events',overview:'Overview',trends:'Sales trends',analytics:'Analytics',orders:'Orders',seatmap:'Seat map',checkin:'Check-in',prices:'Ticket prices',funnel:'Where buyers drop off',pixel:'Meta Pixel',promo:'Promo codes',refunds:'Refunds',details:'Event details',team:'Team & permissions',audit:'Audit log'};
 async function ping(){if(!ME||document.visibilityState!=='visible')return;try{ONL=await api('ping',{ev:ROUTE.ev||'',pg:ROUTE.pg||'home'});drawOnl()}catch(e){}}
 function drawOnl(){const w=$('onw');if(!ONL||!ONL.length){w.hidden=true;return}w.hidden=false;$('onn').textContent=ONL.length+' online';
   $('onp').innerHTML='<h4>Signed in now</h4>'+ONL.map(o=>{const me=ME&&o.email===ME.email,where=(o.ev&&EVENTS[o.ev]?EVENTS[o.ev].en+' · ':'')+(PGL[o.pg]||o.pg||'');
@@ -586,7 +594,7 @@ function render(){if(!D||!ROUTE.ev)return;drawChk();derive();const admin=SE();do
   const P=ROUTE.pg;
   if(P==='overview'){overview(admin)}else if(P==='seatmap'){drawMap(SE());adminPanel(SE(),true);smLive()}
   else if(P==='trends')trends();else if(P==='analytics')analytics(admin);else if(P==='orders')ordersPage(admin);else if(P==='checkin')checkin();
-  else if(P==='prices'){if(!PR||PRK!==EVK)pricesPage()}else if(P==='pixel')pixel();else if(P==='promo')promo();else if(P==='refunds')soon('refsoon');else if(P==='details')soon('detsoon')}
+  else if(P==='prices'){if(!PR||PRK!==EVK)pricesPage()}else if(P==='funnel')funnelPage();else if(P==='pixel')pixel();else if(P==='promo')promo();else if(P==='refunds')soon('refsoon');else if(P==='details')soon('detsoon')}
 function overview(admin){const today=dkey(D.now),yest=dkey(new Date(new Date(D.now).getTime()-864e5));
   ring();const m=M.mon,comp=M.cnt('kc'),vipv=M.cnt('kv');
   const potential=seats.reduce((a,s)=>a+EV.zones[s.p].full,0)/(1+VAT)*(1-FEE.beam);
@@ -761,6 +769,28 @@ function pixel(){const by={};(PARTNERS[EVK]||[]).forEach(k=>{by[srcName(k)]={r:0
   $('src').innerHTML=(ads.length?head('Ads',ads)+ads.map(x=>bar(x,' in ad')).join(''):'')+(mid.length?head('Email lists',mid)+mid.map(x=>bar(x,' in')).join(''):'')+(ln.length?head('LINE Official Account',ln)+ln.map(x=>bar(x,' in ln')).join(''):'')+(oth.length?head('Other channels',oth)+oth.map(x=>bar(x,' in')).join(''):'');
   $('srctab').innerHTML='<tr><th>Source</th><th class="r">Orders</th><th class="r">Seats</th><th class="r">Revenue</th><th class="r">Share</th></tr>'+
    (ads.length?tr(['Ads (total)',sum(ads)],'grp')+ads.map(x=>tr(x,'in')).join(''):'')+(mid.length?tr(['Email lists (total)',sum(mid)],'grp')+mid.map(x=>tr(x,'in')).join(''):'')+(ln.length?tr(['LINE Official Account (total)',sum(ln)],'grp')+ln.map(x=>tr(x,'in')).join(''):'')+(oth.length?tr(['Other channels (total)',sum(oth)],'grp')+oth.map(x=>tr(x,'in')).join(''):'')}
+// ---- Where buyers drop off: visitor + booking-step totals counted by the sales page (Cloudflare table `steps`) ----
+let FN=null,FNK='',FNB=0,FR='today';
+const FSTEP=[['visit','Opened the page'],['book','Pressed “Book tickets”'],['map','Saw prices and seat map'],['seat','Chose a seat'],['form','Opened the details form'],['hold','Reserved, sent to payment'],['pay','Opened the Beam payment page'],['paid','Paid']];
+const FPROB=[['loadfail','Prices or seat map did not load'],['holdfail','Could not reserve the seats'],['cancel','Cancelled the booking'],['expired','Payment time ran out']];
+async function funnelPage(){if(FN&&FNK===EVK)drawFunnel();else $('fbars').innerHTML='<div class="empty">Loading…</div>';if(FNB)return;FNB=1;const k=EVK;try{FN=await api('funnel',k);FNK=k;if(k===EVK)drawFunnel()}catch(e){if(!signinErr(e))$('fbars').innerHTML='<div class="empty">'+esc(errText(e.message))+'</div>'}finally{FNB=0}}
+function drawFunnel(){const R=[['today','Today'],['yest','Yesterday'],['all','All days']],T=FN.today,Y=new Date(Date.parse(T)-864e5).toISOString().slice(0,10);
+  $('frng').innerHTML=R.map(r=>'<button data-r="'+r[0]+'" aria-pressed="'+(FR===r[0])+'"'+(FR===r[0]?' class="p"':'')+'>'+r[1]+'</button>').join(' ');$('frng').querySelectorAll('button').forEach(b=>b.onclick=()=>{FR=b.dataset.r;drawFunnel()});
+  // one day: people that day; all days: each person once, however many days they came back
+  const inR=FN.rows.filter(r=>FR==='all'||r[0]===(FR==='today'?T:Y)),col=FR==='all'?6:5,fs=$('fsrc').value,fd=$('fdev').value;
+  const names=[...new Set(FN.rows.map(r=>srcName(r[1])))].sort((a,b)=>srcGrp(a)-srcGrp(b)||a.localeCompare(b));
+  $('fsrc').innerHTML='<option value="">All sources</option>'+names.map(n=>'<option'+(n===fs?' selected':'')+'>'+esc(n)+'</option>').join('');
+  const dv=inR.filter(r=>!fd||r[2]===fd),rows=dv.filter(r=>!fs||srcName(r[1])===fs),tot=(L,k,c)=>L.reduce((a,r)=>a+(r[3]===k?r[c]:0),0),n=k=>tot(rows,k,col);
+  const pc=(a,b)=>b?(a/b*100<10&&a?(a/b*100).toFixed(1):Math.round(a/b*100))+'%':'–',v=n('visit'),N=FSTEP.map(s=>n(s[0]));
+  $('fkpi').innerHTML=[['People',v,tot(rows,'visit',4)+' page opens'],['Stayed 10 seconds',pc(n('stay'),v),n('stay')+' people'],['Chose a seat',pc(n('seat'),v),n('seat')+' people'],['Paid',pc(n('paid'),v),n('paid')+' people']].map(k=>'<div class="kpi"><div class="l">'+k[0]+'</div><div class="v">'+k[1]+'</div><div class="d">'+k[2]+'</div></div>').join('');
+  if(!v){$('fbars').innerHTML='<div class="empty">No visits counted '+(FR==='today'?'today':FR==='yest'?'yesterday':'')+' yet</div>';$('fsrct').innerHTML=$('fprob').innerHTML='';return}
+  const drop=N.map((x,i)=>i?Math.max(0,N[i-1]-x):0),big=Math.max(...drop);
+  $('fbars').innerHTML=FSTEP.map((s,i)=>(i?'<div class="fdrop'+(big&&drop[i]===big?' big':'')+'"><span></span><span>'+(drop[i]?'▼ '+drop[i].toLocaleString()+' left here ('+pc(drop[i],N[i-1])+')'+(drop[i]===big?' · biggest drop':''):'')+'</span></div>':'')+
+    '<div class="srcrow fst" title="'+esc(s[1])+': '+N[i]+' people, '+pc(N[i],v)+' of everyone who opened the page"><span>'+s[1]+'</span><div class="b" style="width:'+Math.min(100,N[i]/v*100)+'%"></div><span class="n"><b>'+N[i].toLocaleString()+'</b> · '+pc(N[i],v)+'</span></div>').join('');
+  const cs=[['visit','People'],['map','Saw prices'],['seat','Chose a seat'],['form','Form'],['hold','To payment'],['paid','Paid']],by={};dv.forEach(r=>{const k=srcName(r[1]),o=by[k]=by[k]||{};o[r[3]]=(o[r[3]]||0)+r[col]});
+  $('fsrct').innerHTML='<tr><th>Source</th>'+cs.map(c=>'<th class="r">'+c[1]+'</th>').join('')+'<th class="r">Chose a seat %</th></tr>'+Object.entries(by).sort((a,b)=>(b[1].visit||0)-(a[1].visit||0)).map(([k,o])=>'<tr><td>'+esc(k)+'</td>'+cs.map(c=>'<td class="r">'+(o[c[0]]||0)+'</td>').join('')+'<td class="r">'+pc(o.seat||0,o.visit||0)+'</td></tr>').join('');
+  $('fprob').innerHTML='<tr><th>What happened</th><th class="r">People</th><th class="r">Times</th></tr>'+FPROB.map(p=>'<tr><td>'+p[1]+'</td><td class="r">'+n(p[0])+'</td><td class="r">'+tot(rows,p[0],4)+'</td></tr>').join('')}
+$('fsrc').onchange=$('fdev').onchange=()=>{if(FN)drawFunnel()};
 function promo(){const cd={};M.O.filter(o=>o.code).forEach(o=>{const c=cd[o.code]=cd[o.code]||{n:0,s:0,d:0,last:''};c.n++;c.s+=o.seats.length;c.d+=o.disc||Math.max(0,o.full-o.paid);if(o.t>c.last)c.last=o.t});
   const ce=Object.entries(cd).sort((a,b)=>b[1].n-a[1].n);
   $('codetab').innerHTML=ce.length?'<tr><th>Code</th><th class="r">Orders</th><th class="r">Seats</th><th class="r">Discount given</th><th>Last used</th></tr>'+ce.map(([k,v])=>'<tr><td><b>'+esc(k)+'</b></td><td class="r">'+v.n+'</td><td class="r">'+v.s+'</td><td class="r">'+B(v.d)+'</td><td>'+dfmt(v.last)+' '+tfmt(v.last)+'</td></tr>').join(''):'<tr><td class="empty">No codes used yet</td></tr>';soon('promosoon')}

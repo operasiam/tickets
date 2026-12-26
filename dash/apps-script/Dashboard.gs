@@ -99,6 +99,7 @@ function doPost(e) {
       case 'ping': r = ping_(user, a[0]); break;
       case 'data': r = data_(ev_(a[0]), user); break;
       case 'seats': r = seats_(ev_(a[0])); break;
+      case 'funnel': ev_(a[0]); r = cf_({ cf: a[0] }, 'funnel'); break;   // visitor + booking-step totals, all events
       case 'hold': r = admin_(user, ev_(a[0]), 'hold', a[1]); break;
       case 'vip': r = admin_(user, ev_(a[0]), 'vip', a[1]); break;
       case 'release': r = admin_(user, ev_(a[0]), 'release', a[1]); break;

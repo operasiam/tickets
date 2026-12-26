@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "seed": "node scripts/seed.mjs",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "test:steps": "node test/steps-e2e.mjs"
   },
   "devDependencies": {
     "miniflare": "^4.0.0"
