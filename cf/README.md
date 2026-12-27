@@ -44,10 +44,19 @@ same rule as today. Fallback prices in the seed are drafts.
 Ticket email: sent through a small Apps Script mailer (`MAILER_URL`) so the current email template,
 tax-invoice PDF and Drive archive are reused. Not written yet; until then orders show `mail_status = pending`.
 
+## Step counter (New Year sales page)
+
+`/vienna/` posts anonymous step totals to `POST /c` (table `steps`): visit, stay (10 s), book, map, seat, form, hold, pay, paid,
+plus loadfail, holdfail, cancel, expired. The browser remembers what it already reported, so no visitor id, IP or contact
+detail is sent or stored. The dashboard page "Where buyers drop off" reads it through `/admin` (`api: funnel`).
+Open the page once with `?notrack=1` to leave a browser out (`?notrack=0` undoes it).
+Go live in this order: `migrations/2026-12-27-steps.sql` on D1, Worker, Dashboard.gs, then merge the pages.
+
 ## Test
 
 ```sh
 cd cf && npm install && npm test         # 12 tests on a local D1 (Miniflare), incl. 200 buyers on the same seats
+npm run test:steps                       # New Year page: a full purchase is counted, and works with the counter down
 node test/page-e2e.mjs                   # real Fidelio page -> local Worker -> mock payment -> tickets
 ```
 

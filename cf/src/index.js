@@ -33,6 +33,7 @@ export default {
         const result = await api(env, ctx, m[1], fn, a, req);
         return J({ ok: true, result });
       }
+      if (url.pathname === '/c' && req.method === 'POST') return await count(env, req);
       if (url.pathname === '/beam/webhook' && req.method === 'POST') return await beamWebhook(env, req);
       // copies of the sales pages wired to this Worker, so the live site stays untouched while testing
       const pg = url.pathname.match(/^\/(fidelio|johnwilliams|love)\/?$/);
@@ -55,6 +56,37 @@ export default {
   },
   async scheduled(ev, env, ctx) { ctx.waitUntil(sweep(env)); },
 };
+
+// ---------- visitor + booking-step counter ----------
+// Totals only. The browser says which step it reached and whether that is its first time today / ever, so no visitor id
+// is needed; IP address and user agent are never read or stored. Works for events that don't book here (nyc2027).
+const STEPS = ['visit', 'stay', 'book', 'map', 'seat', 'form', 'hold', 'pay', 'paid', 'loadfail', 'holdfail', 'cancel', 'expired'];
+const TRACKED = ['nyc2027'], SITE = 'https://tickets.maxproduction.co.th';
+const day7 = t => new Date(t + 7 * 3600e3).toISOString().slice(0, 10); // Bangkok day
+const srcs = { day: '', set: new Set() };
+async function count(env, req) {
+  const done = new Response(null, { status: 204, headers: { 'access-control-allow-origin': SITE } });
+  if (req.headers.get('origin') !== SITE) return done;
+  try {
+    const raw = await req.text();
+    const b = raw.length < 400 ? JSON.parse(raw) : {};
+    if (!TRACKED.includes(b.e) || !STEPS.includes(b.k)) return done;
+    const day = day7(now()), dev = ['m', 'd', 'a'].includes(b.d) ? b.d : 'd';
+    let src = String(b.s || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 20);
+    if (srcs.day !== day) { srcs.day = day; srcs.set.clear(); }
+    if (srcs.set.size >= 100 && !srcs.set.has(src)) src = 'other'; // made-up tags can't grow the table without end
+    srcs.set.add(src);
+    await env.DB.prepare(`INSERT INTO steps (event_id,day,src,dev,step,views,people,new_people) VALUES (?,?,?,?,?,1,?,?)
+      ON CONFLICT(event_id,day,src,dev,step) DO UPDATE SET views=views+1, people=people+excluded.people, new_people=new_people+excluded.new_people`)
+      .bind(b.e, day, src, dev, b.k, b.t ? 1 : 0, b.f ? 1 : 0).run();
+  } catch (x) { console.warn('count failed', String(x)); }
+  return done;
+}
+async function funnel(env, ev) {
+  const { results } = await env.DB.prepare('SELECT day,src,dev,step,views,people,new_people FROM steps WHERE event_id=? AND day>=? ORDER BY day')
+    .bind(ev, day7(now() - 120 * 864e5)).all();
+  return { today: day7(now()), rows: results.map(r => [r.day, r.src, r.dev, r.step, r.views, r.people, r.new_people]) };
+}
 
 // ---------- event + prices ----------
 async function event(env, id) {
@@ -385,6 +417,7 @@ async function staffHold(env, e, a) {
 async function admin(env, req) {
   if (!env.ADMIN_KEY || req.headers.get('x-admin-key') !== env.ADMIN_KEY) fail('forbidden');
   const b = await req.json().catch(() => ({}));
+  if (b.api === 'funnel') return await funnel(env, clean(b.event, 30));
   const e = await event(env, clean(b.event, 30));
   // dashboard reads (data, seats) are cached 30 s per event so open dashboard tabs don't re-read every seat row
   // each minute (D1 free plan: 5M rows read per day); staff writes below clear the cache at once

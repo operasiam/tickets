@@ -211,3 +211,25 @@ test('dashboard admin: data shape, hold and release', async () => {
   assert.equal((await post({ api: 'release', event: EV, seats: ['1A13'] })).ok, false);
   assert.deepEqual((await post({ api: 'release', event: EV, seats: ['1K13'] })).result.seats, ['1K13']);
 });
+
+test('step counter: totals only, right site only, known steps only', async () => {
+  const SITE = 'https://tickets.maxproduction.co.th';
+  const hit = (b, origin = SITE) => mf.dispatchFetch('http://w.test/c', { method: 'POST', headers: { origin }, body: typeof b === 'string' ? b : JSON.stringify(b) });
+  const v = { e: 'nyc2027', k: 'visit', s: 'meta-ny27-1-reg', d: 'm', t: 1, f: 1 };
+  assert.equal((await hit(v)).status, 204);
+  await hit({ ...v, f: 0 });             // came back another day
+  await hit({ ...v, t: 0, f: 0 });       // reloaded the same day
+  await hit({ ...v, k: 'seat', email: 'a@b.co' });
+  await hit(v, 'https://evil.example');  // other site
+  await hit({ ...v, k: 'nope' }); await hit({ ...v, e: 'nope' }); await hit('{broken'); await hit('x'.repeat(500));
+  const { results } = await db.prepare('SELECT src,dev,step,views,people,new_people FROM steps ORDER BY step').all();
+  assert.deepEqual(results, [
+    { src: 'meta-ny27-1-reg', dev: 'm', step: 'seat', views: 1, people: 1, new_people: 1 },
+    { src: 'meta-ny27-1-reg', dev: 'm', step: 'visit', views: 3, people: 2, new_people: 1 },
+  ]);
+  const adm = k => mf.dispatchFetch('http://w.test/admin', { method: 'POST', headers: { 'x-admin-key': k }, body: JSON.stringify({ api: 'funnel', event: 'nyc2027' }) }).then(r => r.json());
+  assert.equal((await adm('wrong')).ok, false);
+  const r = (await adm(ADMIN)).result;
+  assert.equal(r.rows.length, 2);
+  assert.deepEqual(r.rows.find(x => x[3] === 'visit').slice(1), ['meta-ny27-1-reg', 'm', 'visit', 3, 2, 1]);
+});
