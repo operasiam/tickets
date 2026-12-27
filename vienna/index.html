@@ -186,11 +186,14 @@ var URL_='https://operasiam-tickets.maxproduction-co-ltd.workers.dev/c',EV='nyc2
 if(Q.get('notrack')==='1')L.setItem('notrack','1');if(Q.get('notrack')==='0')L.removeItem('notrack');
 // real site only; not staff (signed in to the dashboard, or opened once with ?notrack=1), bots, or browsers asking not to be tracked
 if(location.hostname!=='tickets.maxproduction.co.th'||L.getItem('notrack')||L.getItem('dses')||N.webdriver||N.globalPrivacyControl||/bot|crawl|spider|facebookexternalhit|headless|preview/i.test(U))return;
-var seen={},src=function(){try{var o=JSON.parse(L.getItem('src')||'null');return o&&Date.now()-o.t<30*864e5?o.s:''}catch(e){return ''}},dev=window.__IAB?'a':/Mobi|Android|iPhone|iPad/i.test(U)||(/Macintosh/.test(U)&&N.maxTouchPoints>1)?'m':'d';
+// the source is kept once found: some in-app browsers drop localStorage while the page is still open
+var seen={},from='',gone=false,src=function(){if(from)return from;try{var o=JSON.parse(L.getItem('src')||'null');if(o&&Date.now()-o.t<30*864e5)from=o.s||''}catch(e){}return from},dev=window.__IAB?'a':/Mobi|Android|iPhone|iPad/i.test(U)||(/Macintosh/.test(U)&&N.maxTouchPoints>1)?'m':'d';
 var send=function(k){if(seen[k])return;seen[k]=1;var day=new Date(Date.now()+7*36e5).toISOString().slice(0,10),m={};try{m=JSON.parse(L.getItem(KEY)||'{}')||{}}catch(e){}
 var first=m[k]?0:1,today=m[k]===day?0:1;m[k]=day;try{L.setItem(KEY,JSON.stringify(m))}catch(e){}
 var b=JSON.stringify({e:EV,k:k,s:src(),d:dev,t:today,f:first});if(!(N.sendBeacon&&N.sendBeacon(URL_,b)))fetch(URL_,{method:'POST',body:b,mode:'no-cors',credentials:'omit',keepalive:true}).catch(function(){})};
-window.TK=function(k){send('visit');send(k)};
+// leaving the page cuts off its loading too: only a failure the person is still there to see counts
+addEventListener('pagehide',function(){gone=true});addEventListener('pageshow',function(){gone=false});
+window.TK=function(k){if(k==='loadfail'){if(!gone)setTimeout(function(){if(!gone&&document.visibilityState==='visible'){send('visit');send(k)}},1500);return}send('visit');send(k)};
 var go=function(){send('visit');if(location.hash==='#book')send('book');var n=0,t=setInterval(function(){if(document.visibilityState==='visible'&&++n>=10){clearInterval(t);send('stay')}},1000)};
 addEventListener('hashchange',function(){if(location.hash==='#book')window.TK('book')});
 // LINE and Android in-app browsers hand this page over to the real browser: wait, so the same person isn't counted twice
