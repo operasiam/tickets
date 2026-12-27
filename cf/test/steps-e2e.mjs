@@ -24,7 +24,8 @@ async function visitor(o = {}) { // counter: 'ok' | 'down' | 'hang' ; booking: '
     const q = r.request(), u = new URL(q.url());
     if (u.origin === SITE && u.pathname === '/vienna/') return r.fulfill({ contentType: 'text/html', body: o.html || html });
     if (u.hostname === 'script.google.com') {
-      if (o.booking === 'down') return r.abort();
+      if (o.booking === 'down' || s.drop) return r.abort();
+      if (o.booking === 'slow') { await new Promise(f => setTimeout(f, 4000)); }
       const fn = u.searchParams.get('api'), a = JSON.parse(u.searchParams.get('a'));
       let x = true;
       if (fn === 'getConfig') x = cfg; if (fn === 'getSeats') x = ids.map(i => [i, 0]);
@@ -70,6 +71,8 @@ assert.deepEqual({ ...row }, { views: 2, people: 1, new_people: 1 }); console.lo
 for (const counter of ['down', 'hang']) { const s = await visitor({ counter }); p = await s.open(); await buy(s, p); assert.equal(s.holds.length, 1); assert.deepEqual(s.errs, []); console.log('ok  purchase completes with the counter ' + counter); }
 { const s = await visitor({ html: html.replace("(function(){try{\nvar URL_=", '(function(){throw 1;try{\nvar URL_=') }); p = await s.open(); await buy(s, p); assert.equal(s.holds.length, 1); assert.equal(s.hits.length, 0); console.log('ok  purchase completes with the counter script broken'); }
 { const s = await visitor({ booking: 'down' }); p = await s.open('/vienna/?src=x#book'); await p.waitForTimeout(1800); assert.ok(s.steps().includes('loadfail')); assert.ok(!s.steps().includes('map')); console.log('ok  seat map failure is counted'); }
+{ const s = await visitor(); p = await s.open('/vienna/?src=x#book'); s.drop = true; await p.waitForTimeout(17500); assert.ok(!s.steps().includes('loadfail')); console.log('ok  a missed refresh after the map is up is not a failure'); }
+{ const s = await visitor({ booking: 'slow' }); p = await s.open('/vienna/?src=x#book'); await p.waitForTimeout(9500); assert.ok(s.steps().includes('map')); assert.ok(!s.steps().includes('loadfail')); console.log('ok  a slow booking system still loads'); }
 { const s = await visitor({ booking: 'down' }); p = await s.open(); await p.goto('https://pay.example/x'); await p.waitForTimeout(1800); assert.deepEqual(s.steps(), ['visit']); console.log('ok  leaving while the page loads is not a failure'); }
 { const s = await visitor({ ua: UA + ' [FBAN/FBIOS;FBAV/500]' }); p = await s.open(); await p.evaluate(() => localStorage.clear()); await p.click('.mbar button'); await p.waitForTimeout(400); assert.ok(s.steps().includes('map')); assert.ok(s.hits.every(h => h.s === 'meta-ny27-1-reg')); console.log('ok  ad source survives an app that drops its storage'); }
 { const s = await visitor(); p = await s.open('/vienna/?notrack=1'); assert.equal(s.hits.length, 0); await s.open('/vienna/'); assert.equal(s.hits.length, 0); console.log('ok  ?notrack=1 browser is left out'); }
