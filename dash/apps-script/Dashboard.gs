@@ -19,6 +19,9 @@
  *   AUDIT_SHEET id of the audit-log spreadsheet (created automatically on first use)
  *   CF_URL     Cloudflare Worker base URL (optional; default operasiam-tickets.maxproduction-co-ltd.workers.dev)
  *   CF_ADMIN_KEY  the Worker's ADMIN_KEY secret
+ *   META_SHEET spreadsheet with the Meta Ads record (tabs Ads and Daily; made on first use)
+ *   META_TOKEN Meta system-user token with ads_read only (optional). With it the Meta Ads page refreshes itself;
+ *              without it the page shows what was last written in META_SHEET. Never put it in this file or the repo.
  *   SHEET_<event>  dashboard sheet of a Cloudflare event that has no booking sheet (made on first use)
  *
  * Deploy → New deployment → Web app · Execute as: Me · Who has access: Anyone
@@ -119,6 +122,7 @@ function doPost(e) {
       case 'data': r = data_(ev_(a[0]), user); break;
       case 'seats': r = seats_(ev_(a[0])); break;
       case 'funnel': ev_(a[0]); r = cf_({ cf: a[0] }, 'funnel'); break;   // visitor + booking-step totals, all events
+      case 'metaAds': r = metaAds_(user, ev_(a[0])); break;   // Meta Ads record: owner only (Nath, Dec 30), read only
       case 'hold': r = admin_(user, ev_(a[0]), 'hold', a[1]); break;
       case 'vip': r = admin_(user, ev_(a[0]), 'vip', a[1]); break;
       case 'release': r = admin_(user, ev_(a[0]), 'release', a[1]); break;
@@ -609,6 +613,132 @@ function otherRevSave_(user, ev, p) {
     return all[ev.key] || null;
   } finally { lock.releaseLock(); }
 }
+// ---------- Meta Ads record (Marketing tools) ----------
+// Read only towards Meta: this file never creates, changes, pauses or publishes an ad.
+// The numbers live in a private sheet (META_SHEET), because everything in the repo is public.
+//   Ads   = one row per ad, lifetime totals.   Daily = one row per ad per Bangkok day.
+// Meta closes its day at 15:00 Bangkok time (the ad account runs on US Pacific time), so Daily is built from
+// Meta's hourly figures moved to Bangkok time; start and end dates on the page come from Daily.
+var META_ACT = 'act_67099465', META_API = 'https://graph.facebook.com/v26.0/', META_MIN = 60;   // minutes between refreshes
+var META_AD_HEAD = ['Event', 'Campaign', 'Ad set', 'Ad ID', 'Ad', 'Status', 'Spend (THB)', 'Impressions', 'Reach', 'Link clicks', 'Website visits', 'Purchases (Meta)', 'Purchase value (Meta)', 'Orders (tickets system)', 'Sales THB (tickets system)', 'Updated'];
+var META_DAY_HEAD = ['Date (Bangkok)', 'Ad ID', 'Spend (THB)', 'Impressions'];
+// campaign name -> event(s). A new event needs one line here; a campaign that matches nothing is reported on the page.
+var META_CAMPAIGNS = [
+  [/^NY27/i, 'nyc2027'], [/^Carol26/i, 'carols2026'], [/^(B9|Daiku)/i, 'daiku2026'],
+  [/^(FD27|Fidelio)/i, 'fidelio2027'], [/^(JW27|Infinite|John ?Williams)/i, 'jw2027'],
+  [/^(LV27|Love|Valentine)/i, 'love2027 love2027sat']   // one campaign sells both Valentine days
+];
+function metaEvent_(campaign) {
+  for (var i = 0; i < META_CAMPAIGNS.length; i++) if (META_CAMPAIGNS[i][0].test(campaign)) return META_CAMPAIGNS[i][1];
+  return '';
+}
+function metaBook_() {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('META_SHEET'), ss;
+  if (id) return SpreadsheetApp.openById(id);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    id = props.getProperty('META_SHEET');
+    if (id) return SpreadsheetApp.openById(id);
+    ss = SpreadsheetApp.create('Opera Siam Dashboard · Meta Ads');
+    var ads = ss.getSheets()[0].setName('Ads'), day = ss.insertSheet('Daily');
+    ads.getRange('D:D').setNumberFormat('@'); day.getRange('A:B').setNumberFormat('@');   // ids and dates stay text
+    ads.getRange(1, 1, 1, META_AD_HEAD.length).setValues([META_AD_HEAD]).setFontWeight('bold'); ads.setFrozenRows(1);
+    day.getRange(1, 1, 1, META_DAY_HEAD.length).setValues([META_DAY_HEAD]).setFontWeight('bold'); day.setFrozenRows(1);
+    props.setProperty('META_SHEET', ss.getId());
+    return ss;
+  } finally { lock.releaseLock(); }
+}
+function metaRows_(sh, w) {
+  var n = sh.getLastRow() - 1;
+  return n > 0 ? sh.getRange(2, 1, n, w).getValues() : [];
+}
+function metaDay_(v) { return v instanceof Date ? Utilities.formatDate(v, 'Asia/Bangkok', 'yyyy-MM-dd') : String(v); }
+function metaAds_(user, ev) {
+  if (user.tier !== 'owner') throw new Error('readonly');
+  var props = PropertiesService.getScriptProperties(), auto = !!props.getProperty('META_TOKEN'), err = '';
+  if (auto) { try { metaRefresh_(props); } catch (e) { err = 'Meta did not answer'; console.warn('meta refresh: ' + metaSafe_(e)); } }
+  var ss = metaBook_(), num = function (v) { return v === '' || v == null ? null : Number(v); }, ids = {}, lost = {}, at = '';
+  var ads = [];
+  metaRows_(ss.getSheetByName('Ads'), META_AD_HEAD.length).forEach(function (r) {
+    if (!r[3]) return;
+    if (!r[0]) lost[r[1]] = 1;
+    if (String(r[0]).split(' ').indexOf(ev.key) < 0) return;
+    ids[String(r[3])] = 1;
+    ads.push({ campaign: String(r[1]), set: String(r[2]), id: String(r[3]), name: String(r[4]), status: String(r[5]),
+      spend: num(r[6]), impr: num(r[7]), reach: num(r[8]), clicks: num(r[9]), lpv: num(r[10]), pur: num(r[11]), val: num(r[12]),
+      orders: num(r[13]), sales: num(r[14]) });
+    var u = iso_(r[15]); if (u > at) at = u;
+  });
+  var daily = metaRows_(ss.getSheetByName('Daily'), META_DAY_HEAD.length).filter(function (r) { return ids[String(r[1])]; })
+    .map(function (r) { return [metaDay_(r[0]), String(r[1]), Number(r[2]) || 0, Number(r[3]) || 0]; });
+  return { ads: ads, daily: daily, at: at, auto: auto, err: err, lost: Object.keys(lost) };
+}
+function metaSafe_(e) { return String(e && e.message || e).replace(/access_token=[^&\s]+/g, 'access_token=…').slice(0, 300); }
+function metaGet_(token, path, q) {
+  var url = META_API + path + '?' + Object.keys(q).map(function (k) { return k + '=' + encodeURIComponent(q[k]); }).join('&'), out = [];
+  for (var i = 0; url && i < 40; i++) {
+    var res = UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+    var j = JSON.parse(res.getContentText() || '{}');
+    if (j.error || !j.data) throw new Error('Meta ' + res.getResponseCode() + ' ' + (j.error && j.error.message || ''));
+    out = out.concat(j.data);
+    url = j.paging && j.paging.next || '';
+  }
+  if (url) throw new Error('Meta: too many pages');   // never save a half-read report
+  return out;
+}
+// Meta hour (US Pacific) -> Bangkok date. Reads the real offset, so summer time is handled too.
+function metaBkk_(day, hour) {
+  var p = day.split('-').map(Number), h = Number(hour), guess = Date.UTC(p[0], p[1] - 1, p[2], h + 8);
+  var off = Number(Utilities.formatDate(new Date(guess), 'America/Los_Angeles', 'Z')) / 100;   // -8 or -7
+  return Utilities.formatDate(new Date(Date.UTC(p[0], p[1] - 1, p[2], h - off)), 'Asia/Bangkok', 'yyyy-MM-dd');
+}
+function metaRefresh_(props) {
+  var last = Number(props.getProperty('META_AT')) || 0;
+  if (Date.now() - last < META_MIN * 60000) return;
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(500)) return;   // someone else is refreshing (or selling): show what we have
+  try { props.setProperty('META_AT', String(Date.now())); } finally { lock.releaseLock(); }   // next try in an hour, also after an error
+  var token = props.getProperty('META_TOKEN'), ss = metaBook_(), shA = ss.getSheetByName('Ads'), shD = ss.getSheetByName('Daily');
+  var act = function (list, type) { var x = (list || []).filter(function (a) { return a.action_type === type; })[0]; return x ? Number(x.value) : ''; };
+  var ins = metaGet_(token, META_ACT + '/insights', { level: 'ad', date_preset: 'maximum', limit: 200,
+    fields: 'campaign_name,adset_name,ad_id,ad_name,spend,impressions,reach,inline_link_clicks,actions,action_values' });
+  var st = {};
+  metaGet_(token, META_ACT + '/ads', { fields: 'id,effective_status', limit: 200 }).forEach(function (a) { st[a.id] = a.effective_status; });
+  // Daily: keep closed days, re-read the last 3 (Meta corrects recent days). First Meta day is only half a Bangkok day, so keep the old row for it.
+  var old = metaRows_(shD, META_DAY_HEAD.length).map(function (r) { return [metaDay_(r[0]), String(r[1]), r[2], r[3]]; });
+  var newest = old.reduce(function (m, r) { return r[0] > m ? r[0] : m; }, ''), q = { level: 'ad', time_increment: 1, limit: 500,
+    fields: 'ad_id,spend,impressions', breakdowns: 'hourly_stats_aggregated_by_advertiser_time_zone' }, from = '';
+  if (newest) {
+    from = Utilities.formatDate(new Date(Date.parse(newest + 'T12:00:00Z') - 3 * 864e5), 'UTC', 'yyyy-MM-dd');
+    q.time_range = JSON.stringify({ since: from, until: Utilities.formatDate(new Date(), 'America/Los_Angeles', 'yyyy-MM-dd') });
+  } else q.date_preset = 'maximum';
+  var by = {};
+  metaGet_(token, META_ACT + '/insights', q).forEach(function (r) {
+    var d = metaBkk_(r.date_start, r.hourly_stats_aggregated_by_advertiser_time_zone.slice(0, 2)), k = d + '|' + r.ad_id;
+    if (d <= from) return;
+    by[k] = by[k] || [d, r.ad_id, 0, 0]; by[k][2] += Number(r.spend) || 0; by[k][3] += Number(r.impressions) || 0;
+  });
+  var day = old.filter(function (r) { return !from ? false : r[0] <= from; }).concat(Object.keys(by).sort().map(function (k) {
+    var r = by[k]; r[2] = Math.round(r[2] * 100) / 100; return r; }));
+  var keep = {}, now = new Date();
+  metaRows_(shA, META_AD_HEAD.length).forEach(function (r) { if (r[3]) keep[String(r[3])] = r; });
+  ins.forEach(function (a) {
+    var o = keep[a.ad_id] || [], s = st[a.ad_id] || '';
+    keep[a.ad_id] = [metaEvent_(a.campaign_name), a.campaign_name, a.adset_name, a.ad_id, a.ad_name, s === 'ACTIVE' ? 'active' : 'off',
+      Number(a.spend) || 0, Number(a.impressions) || 0, Number(a.reach) || 0, a.inline_link_clicks == null ? '' : Number(a.inline_link_clicks),
+      act(a.actions, 'landing_page_view'), act(a.actions, 'omni_purchase'), act(a.action_values, 'omni_purchase'),
+      o[13] == null ? '' : o[13], o[14] == null ? '' : o[14], now];
+  });
+  metaPut_(shA, Object.keys(keep).map(function (k) { return keep[k]; }), META_AD_HEAD.length);
+  metaPut_(shD, day, META_DAY_HEAD.length);
+}
+function metaPut_(sh, rows, w) {
+  var had = sh.getLastRow() - 1;
+  if (!rows.length) return;
+  sh.getRange(2, 1, rows.length, w).setValues(rows);
+  if (had > rows.length) sh.getRange(rows.length + 2, 1, had - rows.length, w).clearContent();
+}
+
 // ---------- ticket prices: editable while the event is a draft, locked for good once it sells ----------
 // Prices live in the event sheet, tab PRICE_TAB: A zone id · B name · C regular · D early bird ('' = none) · E early bird until (row 2).
 // The booking backend reads the same tab, so what is saved here is what customers pay.
