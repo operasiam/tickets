@@ -408,7 +408,6 @@ function data_(ev, user) {
   if (ev.cf) return cfData_(ev, user);
   var ss = SpreadsheetApp.openById(ev.sheet);
   var admin = user.role === 'admin', contacts = user.can.indexOf('contacts') >= 0;
-  var hideSrc = !!ev.record && user.tier !== 'owner'; // ad results of a finished event: owner only
   var seats = seatRows_(ss);
   // Orders: only what the dashboard needs. E-mail and phone go to admins only (Orders page).
   var orders = rows_(ss, 'Orders').filter(function (r) { return r[0]; }).map(function (r) {
@@ -417,7 +416,7 @@ function data_(ev, user) {
       seats: seatList_(r[6]), full: Number(r[7]) || 0, paid: Number(r[8]) || 0,
       st: String(r[9]), ok: r[12] === true || String(r[9]).indexOf('ยืนยัน') >= 0,
       at: iso_(r[14]), code: String(r[16] || ''), disc: Number(r[17]) || 0,
-      pay: String(r[18] || ''), src: hideSrc ? '' : String(r[21] || ''),
+      pay: String(r[18] || ''), src: String(r[21] || ''),
       // filled by the booking script from Beam at confirm time: W method (CARD · VISA / QR_PROMPT_PAY), X fee incl. VAT, Y net
       pm: String(r[22] || ''), fee: r[23] === '' || r[23] == null ? null : Number(r[23]), net: r[24] === '' || r[24] == null ? null : Number(r[24])
     };
@@ -446,7 +445,7 @@ function data_(ev, user) {
     });
   }
   return { now: new Date().toISOString(), earlyEnd: ev.earlyEnd, role: user.role, tier: user.tier, can: user.can, seats: seats,
-    orders: orders, vip: vip, log: log, tix: tix, other: otherRev_()[ev.key] || null, rec: ev.record ? recRows_(ss, hideSrc) : null };
+    orders: orders, vip: vip, log: log, tix: tix, other: otherRev_()[ev.key] || null, rec: ev.record ? recRows_(ss) : null };
 }
 
 function cfData_(ev, user) {
@@ -471,10 +470,9 @@ function cfData_(ev, user) {
 }
 
 // Record tab of a finished event: totals only, no buyer data
-function recRows_(ss, hideSrc) {
+function recRows_(ss) {
   var o = {};
   rows_(ss, 'Record').forEach(function (r) { if (r[0]) { try { o[String(r[0])] = JSON.parse(String(r[1])); } catch (e) { o[String(r[0])] = String(r[1]); } } });
-  if (hideSrc) delete o.channels;
   return o;
 }
 
