@@ -257,7 +257,7 @@ const BK=()=>(CF&&CF.bulk)||[[8,20],[4,15]];
 const bulkP=n=>{for(const b of BK())if(n>=b[0])return b[1];return 0};
 const bulkNext=n=>{let nx=null;for(const b of BK())if(n<b[0])nx=b;return nx};
 const bulkMsg=n=>{const p=bulkP(n),nx=bulkNext(n);let m=p?'✓ ส่วนลด Family '+p+'% ทุกใบ / '+p+'% off all seats'+(sel.some(i=>seats[i].p==='L')?' (ไม่รวม Love Zone / except Love Zone)':''):'';if(nx&&n>0&&nx[0]-n<=(nx[0]>=8?2:1)){const k=nx[0]-n;m+=(m?'<br>':'')+'เพิ่มอีก '+k+' ที่นั่ง ลด '+nx[1]+'% ทุกใบ / +'+k+' seat'+(k>1?'s':'')+' = '+nx[1]+'% off'}return m};
-const API='';const API0=API.replace(/\/e\/[\w-]+$/,'');const PK='pend_love';
+const API='';const API0=API?API.replace(/\/e\/[\w-]+$/,''):'https://operasiam-tickets.maxproduction-co-ltd.workers.dev';// the copy on tickets.maxproduction.co.th has no API filled in: use the Workerconst PK='pend_love';
 // two shows, one page: the buyer picks the day first; each day is its own event with its own seats
 const DAYS={love2027sat:{d:13,en:'Sat 13 Feb',th:'เสาร์ 13 ก.พ.',long:'Saturday 13 February 2027',lth:'เสาร์ที่ 13'},love2027:{d:14,en:'Sun 14 Feb',th:'อาทิตย์ 14 ก.พ.',long:'Sunday 14 February 2027',lth:'อาทิตย์ที่ 14'}};
 let EVID=(()=>{const d=new URLSearchParams(location.search).get('d');return d==='13'?'love2027sat':d==='14'?'love2027':''})();
