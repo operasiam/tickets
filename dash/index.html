@@ -276,7 +276,13 @@ a{color:var(--acc)}
 #ddlg{text-align:center;width:440px}#ddlg h3{margin:0;font-size:17px}#ddlg .amt{font-size:40px;font-weight:700;line-height:1.2}#ddlg img.pp{width:100%;max-width:320px;height:auto;display:block;margin:8px auto}
 #ddlg .tk{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}#ddlg .tk b{display:block;font-size:20px;margin-bottom:8px}#ddlg .tk canvas,#ddlg .tk img{margin:0 auto;max-width:100%}
 #ddlg .row{justify-content:center}#ddlg .okp{color:#1d7a43;font-size:26px;font-weight:700}
-.gsum{display:inline-flex;align-items:center;gap:8px;flex-wrap:nowrap;white-space:nowrap;background:#fff;border:1px solid var(--line,#e7e1d8);border-radius:999px;padding:5px 12px;font-size:12.5px;color:var(--ink2,#555)}.gsum b{color:var(--ink,#222);font-weight:700}.gsum i{font-style:normal;font-weight:700;color:var(--ink,#222)}.gsum a{color:var(--ink2,#555);text-decoration:none;border-left:1px solid var(--line,#e7e1d8);padding-left:10px}.gsum a.on{color:var(--acc,#d97757);font-weight:700}
+.gsum{display:grid;grid-template-columns:minmax(200px,1fr) minmax(220px,1.15fr) minmax(170px,.9fr) minmax(170px,.9fr);gap:18px;align-items:center;margin-bottom:14px;background:radial-gradient(ellipse at top left,#fcf2ec,#ffffff 65%)}
+.gsum .gt h2{font-size:26px;line-height:1.1;margin:0;letter-spacing:.2px}.gsum .gt .th{font-size:14px;color:var(--ink2);margin:4px 0 14px}
+.gsum .gt .gl{font-size:12px;color:var(--ink2);margin-top:8px}.gsum .gt .gv{font-size:22px;font-weight:700;color:var(--ink)}.gsum .gt .gn{font-size:13px;color:var(--ink2)}
+.gsum .gr{text-align:center}.gsum .gr svg{width:100%;height:auto}.gsum .gr.big svg{max-width:230px}.gsum .gr.sm svg{max-width:150px}
+.gsum .gd{display:block;text-decoration:none;color:inherit;border-left:1px solid var(--line,#e7e1d8);padding-left:14px;border-radius:0}.gsum .gd.on .dn{color:var(--acc)}
+.gsum .dn{font-weight:700;font-size:15px;color:var(--ink)}.gsum .dm{font-size:12.5px;color:var(--ink2);margin-top:2px}.gsum .ttl{font-size:12.5px;color:var(--ink2);margin-top:4px}
+@media(max-width:1100px){.gsum{grid-template-columns:1fr 1fr}.gsum .gt{grid-column:span 2}.gsum .gr.big{grid-column:span 2}.gsum .gd{border-left:0;padding-left:0}}
 </style>
 </head>
 <body>
@@ -289,7 +295,7 @@ a{color:var(--acc)}
 <div><a class="brand" href="#/" style="text-decoration:none;display:block">OPERA SIAM · DASHBOARD</a><h1 id="evname"></h1><div class="sub" id="evsub"></div></div>
 <div class="hcol"><a class="hbtn hsale" id="hsale" target="_blank" rel="noopener" hidden>Go to Event Page ↗</a>
 <div class="hdr-r">
-<span class="gsum" id="gsum" hidden></span><span class="upd"><span class="live" id="live"></span><span id="upd"></span></span>
+<span class="upd"><span class="live" id="live"></span><span id="upd"></span></span>
 <a class="hbtn hhome" id="hhome" href="#/" hidden>← All events</a><a class="hbtn" id="hteam" href="#/team" hidden>Team &amp; permissions</a><a class="hbtn" id="haudit" href="#/audit" hidden>Audit log</a>
 <span class="onw" id="onw" hidden><button class="hbtn onb" id="onb" aria-expanded="false"><i class="ond"></i><span id="onn"></span></button><div class="onp" id="onp" hidden></div></span>
 <span class="pill" id="role"></span>
@@ -302,6 +308,7 @@ a{color:var(--acc)}
 
 <div class="card mapchk" id="mapchk" hidden></div>
 <section class="pg" id="pg-overview">
+<div class="card gsum" id="gsum" hidden></div>
 <div class="top"><div class="card ringc" id="ring"></div><section class="kpis" id="kpis"></section></div>
 <div class="maprow"><div id="ov-map"></div>
 <div class="stack"><div id="ov-adm"></div>
@@ -588,7 +595,11 @@ function renderHome(){$('evname').textContent='All events';document.body.classLi
 function hdr(){const admin=ME&&ME.role==='admin';$('role').textContent=(OWN()?'Owner':admin?'Admin':'View only')+' · '+(ME?ME.email:'');$('hhome').hidden=!ROUTE.ev&&ROUTE.pg==='home';const su=ROUTE.ev&&PAGEURL[ROUTE.ev];$('hsale').hidden=!su;if(su)$('hsale').href=new URL(su,location.href).href;$('hteam').hidden=!(OWN()&&!ROUTE.ev);$('haudit').hidden=!(can('audit')&&!ROUTE.ev);$('role').className='pill'+(admin?' adm':'');
   const d=ROUTE.ev?D:ALL[Object.keys(ALL)[0]];if(d)$('upd').textContent='Updated '+tfmt(d.now)+' · every 60 s';gsum()}
 // two-show events (Nath Dec 30): small combined summary of all days, left of the update time
-function gsum(){const el=$('gsum');if(!el)return;const g=ROUTE.ev&&EV&&EV.group;if(!g){el.hidden=true;return}const G=Object.keys(EVENTS).filter(x=>EVENTS[x].group===g).sort((a,b)=>Date.parse(EVENTS[a].show)-Date.parse(EVENTS[b].show)),qs=G.map(x=>ALL[x]?quick(x,ALL[x]):null);if(!qs.every(Boolean)){el.hidden=true;return}const so=qs.reduce((t,x)=>t+x.sold,0),cap=qs.reduce((t,x)=>t+x.cap,0),net=qs.reduce((t,x)=>t+x.m.net,0),gr=qs.reduce((t,x)=>t+x.m.g,0);el.hidden=false;el.title='All shows together: seats sold (paid + comps + held) and money in before deductions; '+B(net)+' after deductions (est.)';el.innerHTML='<b>Both shows</b><span><i>'+so+'</i>/'+cap+' · <i>'+Math.round(so/cap*100)+'%</i></span><span><i>'+B(gr)+'</i></span>'+G.map((x,i)=>'<a href="#/'+x+'/'+(ROUTE.pg||'overview')+'" class="'+(x===EVK?'on':'')+'">'+esc(String(EVENTS[x].day).split(' ')[0])+' '+qs[i].sold+'</a>').join('')}
+function gring(p,big,lab){const R=big?88:80,C=2*Math.PI*R,a=C*Math.min(p,1),w=big?18:16,id='gq'+(big?'b':'s');return '<svg viewBox="0 0 220 220"><defs><linearGradient id="'+id+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3b99f"/><stop offset=".55" stop-color="#e0805e"/><stop offset="1" stop-color="#b8532f"/></linearGradient></defs><circle cx="110" cy="110" r="'+R+'" fill="none" stroke="#f1ece5" stroke-width="'+w+'"/>'+(a>0?'<circle cx="110" cy="110" r="'+R+'" fill="none" stroke="url(#'+id+')" stroke-width="'+w+'" stroke-linecap="round" stroke-dasharray="'+a+' '+C+'" transform="rotate(-90 110 110)"/>':'')+'<text x="110" y="'+(big?106:112)+'" text-anchor="middle" font-size="'+(big?46:44)+'" font-weight="700" fill="#29231d">'+Math.round(p*100)+'<tspan font-size="'+(big?24:22)+'" fill="#d97757">%</tspan></text>'+(lab?'<text x="110" y="134" text-anchor="middle" font-size="14" fill="#625a50">'+lab+'</text>':'')+'</svg>'}
+function gsum(){const el=$('gsum');if(!el)return;const g=ROUTE.ev&&EV&&EV.group;if(!g){el.hidden=true;return}const G=Object.keys(EVENTS).filter(x=>EVENTS[x].group===g).sort((a,b)=>Date.parse(EVENTS[a].show)-Date.parse(EVENTS[b].show)),qs=G.map(x=>ALL[x]?quick(x,ALL[x]):null);if(!qs.every(Boolean)){el.hidden=true;return}const so=qs.reduce((t,x)=>t+x.sold,0),cap=qs.reduce((t,x)=>t+x.cap,0),net=qs.reduce((t,x)=>t+x.m.net,0),gr=qs.reduce((t,x)=>t+x.m.g,0);el.hidden=false;
+  el.innerHTML='<div class="gt"><h2>Overview Sales</h2><div class="th">ภาพรวมยอดขาย ทั้ง '+G.length+' รอบ · All '+G.length+' shows</div><div class="gl">Seats sold · ที่นั่งที่ขายแล้ว</div><div class="gv">'+so+' <span class="gn">/ '+cap+'</span></div><div class="gl">Gross sales · ยอดขายรวม</div><div class="gv">'+B(gr)+'</div><div class="gn">'+B(net)+' after deductions (est.)</div></div>'+
+  '<div class="gr big">'+gring(cap?so/cap:0,1,'sold '+so+' / '+cap)+'<div class="ttl">Both shows together · รวมทุกรอบ</div></div>'+
+  G.map((x,i)=>{const q=qs[i],e=EVENTS[x];return '<a class="gd gr sm'+(x===EVK?' on':'')+'" href="#/'+x+'/overview">'+gring(q.cap?q.sold/q.cap:0,0,'')+'<div class="dn">'+esc(String(e.day||x))+'</div><div class="dm">'+q.sold+' / '+q.cap+' seats · '+B(q.m.g)+'</div></a>'}).join('')}
 
 // ---- derive ----
 let M={};
