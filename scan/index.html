@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<script>/* LINE opens links in its own browser, where the camera may not work: reopen in Safari/Chrome */if(/\bLine\//i.test(navigator.userAgent)&&!/openExternalBrowser=1/.test(location.search))location.replace(location.pathname+(location.search?location.search+"&":"?")+"openExternalBrowser=1")</script>
+<meta charset="utf-8">
+<title>Door check-in · Opera Siam</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<link href="https://fonts.googleapis.com/css2?family=GFS+Didot&family=Montserrat:wght@400;500;600;700&family=Noto+Serif+Thai:wght@400;500&family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--acc:#348dcc;--soft:#8fc8f2;--mute:#a9b7c6;--line:#22303f;--u:min(1vw,1.25vh);
+ --serif:'GFS Didot','Noto Serif Thai','Didot','Bodoni 72',Georgia,serif;--sans:'Montserrat','Prompt',system-ui,sans-serif}
+@media(orientation:portrait){:root{--u:min(1.45vw,1vh)}}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#000;color:#fff;font:18px/1.5 var(--sans);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#scan{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px}
+#photo,#flood,#sky,.view{position:fixed;inset:0}
+#photo{top:auto;height:56%;background:center 30%/cover no-repeat;-webkit-mask-image:linear-gradient(transparent,#000 45%,#000 60%,transparent);mask-image:linear-gradient(transparent,#000 45%,#000 60%,transparent);opacity:.62;transition:opacity .5s}
+#sky{width:100%;height:100%}
+#flood{clip-path:circle(0 at 50% 50%);transition:clip-path .55s cubic-bezier(.2,.7,.2,1)}
+body.ok #flood{background:radial-gradient(circle at 50% 38%,#2f86c4,#0d4a7c 78%);clip-path:circle(120% at 50% 50%)}
+body.care #flood{background:radial-gradient(circle at 50% 38%,#b8640c,#6f3603 80%);clip-path:circle(120% at 50% 50%)}
+body.ok #photo,body.care #photo{opacity:0}
+.view{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:calc(var(--u)*9) calc(var(--u)*5);opacity:0;visibility:hidden;transition:opacity .3s}
+body.idle #vidle,body.busy #vidle,body.ok #vok,body.care #vcare{opacity:1;visibility:visible}
+h1,h2{font-family:var(--serif);font-weight:400;margin:0}
+/* waiting for the next guest */
+#vidle{justify-content:space-between}
+#ev{font-size:calc(var(--u)*9.4);line-height:1;text-transform:uppercase;text-shadow:0 0 calc(var(--u)*2) #000,0 0 calc(var(--u)*4) #000}
+@media(orientation:portrait){#ev{font-size:calc(var(--u)*7.6)}.ask b{font-size:calc(var(--u)*2.75)!important;white-space:nowrap}.ask{gap:calc(var(--u)*2.4);padding-inline:calc(var(--u)*2.4)}}
+#evs{font-size:calc(var(--u)*2.3);font-weight:500;margin-top:calc(var(--u)*1.8);text-shadow:0 0 12px #000}
+.ask{display:flex;align-items:center;gap:calc(var(--u)*3);text-align:start;background:#000b;border:1px solid #348dcc80;border-radius:calc(var(--u)*2.4);padding:calc(var(--u)*2.4) calc(var(--u)*4) calc(var(--u)*2.4) calc(var(--u)*2.8)}
+.ask b{display:block;font-weight:600;font-size:calc(var(--u)*3.5);line-height:1.3}.ask span{display:block;font-weight:600;font-size:calc(var(--u)*3.3);line-height:1.3;color:var(--soft)}
+.qr{position:relative;width:calc(var(--u)*11);height:calc(var(--u)*11);flex:none;overflow:hidden}
+.qr svg{width:100%;height:100%;display:block}
+.qr i{position:absolute;left:4%;right:4%;height:3px;border-radius:3px;background:#fff;box-shadow:0 0 14px 3px var(--acc);top:8%;animation:sweep 2.6s ease-in-out infinite alternate}
+body.busy .qr i{animation-duration:.45s}
+@keyframes sweep{to{top:90%}}
+/* self-service: the iPad camera is the reader, guests aim with the live picture */
+.cam{position:relative;flex:none;width:calc(var(--u)*46);height:calc(var(--u)*46);border-radius:calc(var(--u)*3);overflow:hidden;background:#0b1119;box-shadow:0 0 0 3px #8fc8f2,0 0 calc(var(--u)*7) #348dcc99}
+.cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block}
+.cam svg{position:absolute;inset:14%;width:72%;height:72%}
+#a3{font-size:calc(var(--u)*1.75);color:var(--mute);margin-top:calc(var(--u)*1.6)}
+body.usecam #vidle{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:calc(var(--u)*2) calc(var(--u)*5);align-content:center;align-items:center;text-align:start}
+body.usecam #ev{font-size:calc(var(--u)*5.6)}body.usecam .cam{grid-column:2;grid-row:1/3}
+body.usecam #vidle>div:first-child{align-self:end}
+body.usecam .ask{background:none;border:0;padding:0;align-self:start;margin-top:calc(var(--u)*4)}
+body.usecam .ask b{white-space:normal!important;font-size:calc(var(--u)*3.8)!important}body.usecam .qr,body:not(.usecam) .cam,body:not(.usecam) #a3{display:none}
+body.busy .cam{box-shadow:0 0 0 calc(var(--u)*.8) #fff}
+@media(orientation:portrait){body.usecam #vidle{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;gap:calc(var(--u)*4)}body.usecam .cam{grid-column:1;grid-row:auto}body.usecam #ev{font-size:calc(var(--u)*7)}body.usecam .ask{text-align:center;margin-top:0}}
+@media(max-width:599px){:root{--u:min(1.75vw,1.02vh)}.view{padding-inline:20px}body.usecam .cam{width:min(calc(100vw - 40px),50vh);height:min(calc(100vw - 40px),50vh)}body.phone #evs{display:none}body.phone #ev{font-size:calc(var(--u)*4.6)}
+ .top{font-size:15px}.tk div{padding-inline:calc(var(--u)*2.6)}.box input,.box select{font-size:16px}}
+body.phone #a3{display:none}
+#vcare #c1{font-size:calc(var(--u)*4.4);margin-top:calc(var(--u)*1)}
+/* checked in */
+.tick{width:calc(var(--u)*13);height:calc(var(--u)*13);flex:none}
+.tick circle{fill:#fff}.tick path{fill:none;stroke:#0d6aa8;stroke-width:9;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:80;stroke-dashoffset:80}
+body.ok .tick path{animation:draw .4s .18s ease-out forwards}@keyframes draw{to{stroke-dashoffset:0}}
+.st{font-weight:600;font-size:calc(var(--u)*3.6);line-height:1.35;margin-top:calc(var(--u)*1.8)}
+.st em{font-style:normal;font-size:1.45em;line-height:1.25}
+#gname{font-size:calc(var(--u)*8);line-height:1.2;margin:calc(var(--u)*1.2) 0 calc(var(--u)*3.4);max-width:100%;overflow-wrap:anywhere}
+#gname.long{font-size:calc(var(--u)*5.6)}
+.tk{display:flex;align-items:stretch;background:#fff;color:#08243b;border-radius:calc(var(--u)*2);box-shadow:0 calc(var(--u)*2) calc(var(--u)*6) #00264666;max-width:100%}
+.tk div{padding:calc(var(--u)*2) calc(var(--u)*4.4) calc(var(--u)*1.6);display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+.tk div+div{border-inline-start:2px dashed #9dbfd8}
+.tk span{font-size:calc(var(--u)*2.3);font-weight:500;color:#456078;white-space:nowrap}
+.tk b{font-family:var(--serif);font-weight:400;font-size:calc(var(--u)*10);line-height:1.15;white-space:nowrap}
+.tk .rm b{font-size:calc(var(--u)*4.6);line-height:1.2;margin-block:auto}
+body.ok #vok>*{animation:rise .45s both}body.ok #gname{animation-delay:.08s!important}body.ok .tk{animation-delay:.16s!important}
+@keyframes rise{from{opacity:0;transform:translateY(calc(var(--u)*2.5))}}
+/* needs a member of staff */
+#vcare h2{font-size:calc(var(--u)*8);line-height:1.15}
+#vcare p{font-size:calc(var(--u)*3.4);line-height:1.5;margin:calc(var(--u)*2.6) 0 0}
+#why{margin-top:calc(var(--u)*5);background:#0005;border-radius:calc(var(--u)*1.4);padding:calc(var(--u)*1.4) calc(var(--u)*3);font-size:calc(var(--u)*2.3);font-weight:500}
+/* corners */
+.top{position:fixed;z-index:4;top:max(calc(var(--u)*2.2),env(safe-area-inset-top));left:calc(var(--u)*3);right:calc(var(--u)*3);display:flex;justify-content:space-between;align-items:center;font-size:calc(var(--u)*1.9);font-weight:500}
+#staff{all:unset;display:flex;align-items:center;gap:10px;min-height:48px;padding:0 6px;font:inherit;font-variant-numeric:tabular-nums}
+#dot{width:9px;height:9px;border-radius:50%;background:#ff9a3c}#dot.on{background:#fff}
+/* staff panels */
+.modal{position:fixed;inset:0;background:#000d;display:flex;align-items:center;justify-content:center;padding:20px;z-index:9}
+.box{background:#0b1119;border:1px solid var(--line);border-radius:16px;padding:24px;width:min(520px,100%);max-height:100%;overflow:auto;-webkit-user-select:text;user-select:text}
+.box h3{margin:0 0 8px;font-size:22px;font-weight:600}.box p,.box li{color:var(--mute);font-size:15px;margin:6px 0}.box ol{padding-inline-start:20px;margin:12px 0 0}
+.box label{display:block;font-size:14px;color:var(--mute);margin-top:12px}
+.box input,.box select{width:100%;font:inherit;font-size:20px;min-height:52px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#000;color:#fff;margin-top:4px}
+.box button{font:inherit;font-weight:600;min-height:48px;border-radius:10px;border:1px solid var(--line);background:#16202e;color:#fff;padding:0 16px;cursor:pointer}
+.box .pri{width:100%;background:var(--acc);border:0;font-size:18px;margin-top:8px}
+button:focus-visible,select:focus-visible{outline:3px solid var(--soft);outline-offset:2px}
+.err{color:#ffb070;font-size:15px;min-height:24px;margin-top:6px}.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.row button{flex:1}
+#hist{margin-top:10px;max-height:42vh;overflow:auto;border-top:1px solid var(--line);font-size:15px}
+#hist div{display:grid;grid-template-columns:52px 92px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid #16202c}#hist span{color:var(--mute)}
+#tap{cursor:pointer;flex-direction:column;text-align:center;gap:6px}#tap b{font-size:28px;font-weight:600}#tap span{color:var(--mute)}
+#demo{position:fixed;z-index:5;left:0;right:0;bottom:max(10px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:0 10px}
+#demo button{font:500 14px var(--sans);min-height:44px;padding:0 14px;border-radius:22px;border:1px solid #ffffff59;background:#000a;color:#fff;cursor:pointer}
+body.demo .view{padding-bottom:calc(var(--u)*5 + 64px)}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
+</style>
+</head>
+<body class="idle">
+<div id="photo"></div><div id="flood"></div><canvas id="sky" aria-hidden="true"></canvas>
+<input id="scan" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="none" aria-label="scanner input">
+<div class="top"><span>Opera Siam</span><button id="staff" aria-label="Staff: press and hold"><i id="dot"></i><span id="clock"></span></button></div>
+
+<section class="view" id="vidle"><div><h1 id="ev"></h1><div id="evs"></div></div>
+<div class="cam"><video id="vid" playsinline muted autoplay></video><svg viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M2 20V8a6 6 0 0 1 6-6h12M80 2h12a6 6 0 0 1 6 6v12M98 80v12a6 6 0 0 1-6 6H80M20 98H8a6 6 0 0 1-6-6V80"/></svg></div>
+<div class="ask"><div class="qr"><svg viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"><path d="M4 26V12a8 8 0 0 1 8-8h14M74 4h14a8 8 0 0 1 8 8v14M96 74v14a8 8 0 0 1-8 8H74M26 96H12a8 8 0 0 1-8-8V74"/><g stroke="#8fc8f2" stroke-linecap="butt"><path d="M24 24h18v18H24zM58 24h18v18H58zM24 58h18v18H24z"/><path stroke-width="8" d="M56 60h8M70 60h8M63 68h8M56 76h8M72 76h6"/></g></svg><i></i></div>
+<div><b id="a1"></b><span id="a2"></span><div id="a3">The camera only reads the QR. Nothing is recorded<br>กล้องอ่านเฉพาะ QR ไม่บันทึกภาพ</div></div></div></section>
+
+<section class="view" id="vok" aria-live="polite"><svg class="tick" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48"/><path d="M29 52l15 15 28-32"/></svg>
+<div class="st"><em>Checked in. Welcome</em><br>เช็กอินเรียบร้อย ยินดีต้อนรับ</div><h2 id="gname"></h2>
+<div class="tk"><div class="rm" id="rmb"><span>Room / ห้อง</span><b id="grm"></b></div><div id="rwb"><span>Row / แถว</span><b id="grw"></b></div><div><span>Seat / ที่นั่ง</span><b id="gst"></b></div></div></section>
+
+<section class="view" id="vcare" aria-live="assertive"><h2 id="c0"></h2><h2 id="c1"></h2><p id="c2"></p><div id="why"></div></section>
+
+<div id="demo" hidden><button data-d="ok">บัตรผ่าน</button><button data-d="ok2">ชื่อไทย</button><button data-d="used">บัตรใช้แล้ว</button><button data-d="invalid">บัตรไม่ถูกต้อง</button><button data-d="net">เน็ตหลุด</button></div>
+
+<div class="modal" id="tap" hidden><b>แตะจอเพื่อเริ่ม</b><span>Tap once to start (turns the sound on)</span></div>
+<div class="modal" id="setup" hidden><div class="box"><h3>ตั้งค่าจอเช็กอิน</h3>
+<label for="sev">งาน</label><select id="sev"></select>
+<label for="spin">PIN ทีมงาน (ใส่ครั้งเดียว เครื่องจำไว้)</label><input id="spin" type="password" inputmode="numeric" autocomplete="off">
+<label for="scam">วิธีอ่านบัตร</label><select id="scam"><option value="environment">มือถือทีมงาน (กล้องหลัง)</option><option value="user">iPad ตั้งหน้าประตู คนดูยื่นบัตรเอง (กล้องหน้า)</option><option value="0">เครื่องสแกนอย่างเดียว ไม่ใช้กล้อง</option></select>
+<div class="err" id="serr"></div><button class="pri" id="sgo">เริ่มเช็กอิน</button>
+<ol><li>กด Allow หรืออนุญาต เมื่อเครื่องถามเรื่องกล้อง</li><li>ถ้ามีเครื่องสแกน ต่อบลูทูธหรือ USB (โหมดคีย์บอร์ด HID) ใช้พร้อมกล้องได้เลย</li><li>ดูประวัติหรือเปลี่ยนงาน: แตะค้างที่นาฬิกามุมขวาบน 1 วินาที</li></ol></div></div>
+<div class="modal" id="panel" hidden><div class="box"><h3 id="pcnt"></h3><p id="pinfo"></p><div id="hist"></div>
+<div class="row"><button id="pset">ตั้งค่า / เปลี่ยนงาน</button><button id="pclose">กลับหน้าจอเช็กอิน</button></div></div></div>
+<script src="zxing.js"></script>
+<script>
+/* One entry per event. api = booking backend (Apps Script or Cloudflare Worker /e/<event id>); photo is optional. */
+const EVENTS={
+ nyc2027:{th:'From Vienna to Bangkok · 9 ม.ค. 2027',title:['From Vienna','to Bangkok'],sub:'Opera Siam New Year Gala Concert',photo:'nyc2027.jpg',api:'https://script.google.com/macros/s/AKfycbyDCotw8U-EZMCVla-GBZYyolYVSFY1vJu5Vk-IiRU1EJaCCA06buwAwy9vWaG_w6Eo/exec'},
+ carols2026:{th:'Carols and Kings · 22 ธ.ค. 2026',title:['Carols','and Kings'],sub:'Opera Siam',api:'https://script.google.com/macros/s/AKfycbztKgnRe7ZCsW8cfrecnD5VXZefJ4_XPF33wm9eVe5Yh5K3DGmlWZ3Yhb50Q0YZyxS-/exec'}
+};
+const $=id=>document.getElementById(id),QS=new URLSearchParams(location.search);
+const DEMO=QS.has('demo'); /* ?demo=1: sample results only, never touches real tickets */
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+let EVK=QS.get('ev')||LS.get('ci_ev')||'nyc2027';if(!EVENTS[EVK])EVK='nyc2027';
+let PIN=LS.get('ci_pin_'+EVK)||'',KBTH=false,HIST=[];
+const loadHist=()=>{try{HIST=JSON.parse(LS.get('ci_hist_'+EVK)||'[]')}catch(e){HIST=[]}};
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hm=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+let demoNext='ok';const demoUsed={};
+async function call(fn,args){
+ if(DEMO){await sleep(650);let k=demoNext;demoNext='ok';if(k==='ok'&&demoUsed[args[0]])k='used';demoUsed[args[0]]=1;if(k==='net')throw new Error('demo');if(k==='invalid'||args[0].startsWith('dead'))return{s:'invalid'};
+  return{s:k==='used'?'used':'ok',seat:k==='ok2'?'Banyan II P7':'Banyan I C12',name:k==='ok2'?'คุณสมชาย ใจดี':'Emma Laurent',no:'NY27-0000',date:'09/01',time:k==='used'?'18:21':hm(new Date())}}
+ const ac=new AbortController(),t=setTimeout(()=>ac.abort(),15000);
+ try{const r=await fetch(EVENTS[EVK].api+'?api='+fn+'&a='+encodeURIComponent(JSON.stringify(args))+'&_='+Date.now(),{credentials:'omit',cache:'no-store',signal:ac.signal});const j=await r.json();if(!j.ok)throw new Error(j.error);return j.result}finally{clearTimeout(t)}}
+
+/* Thai Kedmanee keyboard -> US keys, for scanners paired to a device whose keyboard is set to Thai */
+const TH='ๅ/-ภถุึคตจขชๆไำพะัีรนยบลฃฟหกดเ้่าสวงผปแอิืทมใฝ+๑๒๓๔ู฿๕๖๗๘๙๐"ฎฑธํ๊ณฯญฐ,ฅฤฆฏโฌ็๋ษศซ.()ฉฮฺ์?ฒฬฦ';
+const US='1234567890-=qwertyuiop[]\\asdfghjkl;\'zxcvbnm,./!@#$%^&*()_+QWERTYUIOP{}|ASDFGHJKL:"ZXCVBNM<>?';
+const KM={};for(let i=0;i<Math.min(TH.length,US.length);i++)KM[TH[i]]=US[i];
+function deThai(s){if(!/[\u0E00-\u0E7F]/.test(s))return {s,th:false};return {s:[...s].map(c=>KM[c]!==undefined?KM[c]:c).join(''),th:true}}
+function tokenOf(raw){let {s,th}=deThai(String(raw||'').trim());if(th)KBTH=true;
+ let m=s.match(/[?&]t=([A-Za-z0-9]{16,40})/i);if(m)return m[1];
+ m=s.match(/^[A-Za-z0-9]{16,40}$/);return m?m[0]:null}
+
+/* sounds */
+let AC=null;function beep(kind){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
+ const seq=kind==='ok'?[[659,0,.5],[988,.11,.7],[1319,.22,.9]]:[[392,0,.35],[311,.26,.5]];const t=AC.currentTime+.01;
+ seq.forEach(([f,at,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type=kind==='ok'?'sine':'triangle';o.frequency.value=f;g.gain.setValueAtTime(.0001,t+at);g.gain.exponentialRampToValueAtTime(.3,t+at+.015);g.gain.exponentialRampToValueAtTime(.0001,t+at+d);o.connect(g);g.connect(AC.destination);o.start(t+at);o.stop(t+at+d)})}catch(e){}}
+
+/* firework from the poster: still while waiting, bursts from the centre at each check-in */
+const cv=$('sky'),cx=cv.getContext('2d');
+const RAYS=Array.from({length:120},(_,i)=>({a:2*Math.PI*i/120+(Math.random()-.5)*.02,l:.62+Math.random()*.38,b:(Math.random()-.5)*.12,w:.7+Math.random()*.8}));
+let fw=0;
+function burst(x,y,R,inner,p,color,alpha){const D=devicePixelRatio||1;cx.strokeStyle=color;cx.globalAlpha=alpha;cx.lineCap='round';
+ for(const r of RAYS){const c=Math.cos(r.a),s=Math.sin(r.a),L=R*r.l*p,i=Math.min(inner,L);cx.lineWidth=r.w*D*R/D/420;cx.beginPath();cx.moveTo(x+c*i,y+s*i);const m=(i+L)/2;const k=r.b*(L-i);cx.quadraticCurveTo(x+c*m-s*k,y+s*m+c*k,x+c*L,y+s*L+(L-i)*.05);cx.stroke()}cx.globalAlpha=1}
+function drawSky(state){cancelAnimationFrame(fw);const D=Math.min(devicePixelRatio||1,2),W=cv.width=Math.round(innerWidth*D),H=cv.height=Math.round(innerHeight*D),U=Math.min(W,H);
+ if(state==='care')return;
+ if(state!=='ok'){burst(W*(W>H?.2:.24),H*(W>H?.2:.13),U*.62,U*.004,1,'#348dcc',.85);return}
+ const t0=performance.now(),R=Math.hypot(W,H)*.6;
+ (function f(){const t=Math.min(1,(performance.now()-t0)/1100),p=1-(1-t)**3;cx.clearRect(0,0,W,H);burst(W/2,H*.42,R,R*.55*p,p,'#a9dcff',.6-.32*t);if(t<1)fw=requestAnimationFrame(f)})()}
+addEventListener('resize',()=>drawSky(document.body.classList[0]));
+
+/* the four states of the screen */
+let idleT=null;
+function mode(m){const b=document.body.classList,was=b[0];b.remove('idle','busy','ok','care');if(m==='ok'&&was==='ok')void document.body.offsetWidth;document.body.className=m+(DEMO?' demo':'')+(CAM.on?' usecam':'')+(staffPhone()?' phone':'');
+ if(!((m==='busy'&&was==='idle')||(m==='idle'&&was==='busy')))drawSky(m)}
+const staffPhone=()=>CAM.on&&CAM.mode==='environment';
+function ask(th,en){$('a1').textContent=en;$('a2').textContent=th}
+function idle(){clearTimeout(idleT);CAM.on?(staffPhone()?ask('ส่องกล้องไปที่ QR บนบัตร','Point at the ticket QR'):ask('ยกบัตรของคุณให้กล้องอ่าน','Hold your ticket up to the camera')):ask('โปรดสแกน QR บนบัตรของคุณ','Please scan your ticket');mode('idle')}
+function busy(){clearTimeout(idleT);ask('กำลังตรวจบัตร','Checking your ticket');mode('busy')}
+function later(ms){clearTimeout(idleT);idleT=setTimeout(idle,ms)}
+/* others in the queue can see the screen: first name + initial only */
+function guestName(n){const T=/^(คุณ|นาย|นาง|นางสาว|น\.ส\.|ดร\.|mr|mrs|ms|miss|dr|khun|prof)\.?$/i,w=String(n||'').trim().split(/\s+/).filter(Boolean);
+ let pre='';if(w.length>1&&T.test(w[0]))pre=w.shift()+' ';if(w.length<2)return pre+(w[0]||'');
+ const l=w[w.length-1].replace(/^[เแโใไ]/,'');return pre+w[0]+' '+l[0].toUpperCase()+'.'}
+function seatParts(s){const m=String(s||'').trim().match(/^(.*?)[\s·]*([A-Z]{1,2})(\d+[A-Z]?)$/);return m?{room:m[1],row:m[2],seat:m[3]}:{room:'',row:'',seat:s||''}}
+function welcome(r){const n=staffPhone()?String(r.name||''):guestName(r.name),p=seatParts(r.seat);$('gname').textContent=n;$('gname').className=n.length>17?'long':'';
+ $('grm').textContent=p.room;$('rmb').hidden=!p.room;$('grw').textContent=p.row;$('rwb').hidden=!p.row;$('gst').textContent=p.seat;beep('ok');mode('ok');later(staffPhone()?3500:6000)}
+function care(h,hen,th,en,why){$('c1').textContent=h;$('c0').textContent=hen;$('c2').innerHTML=esc(en)+'<br>'+esc(th);$('why').textContent=why;beep('care');mode('care');later(staffPhone()?6000:9000)}
+
+const LBL={ok:'ผ่าน',used:'ใช้แล้ว',bad:'ไม่ผ่าน',net:'เน็ตหลุด'};
+function addHist(s,x){HIST.unshift({t:hm(new Date()),s,x});HIST=HIST.slice(0,400);if(!DEMO)LS.set('ci_hist_'+EVK,JSON.stringify(HIST));renderHist()}
+function renderHist(){$('pcnt').textContent='เครื่องนี้เช็กอินแล้ว '+HIST.filter(h=>h.s==='ok').length+' ใบ';
+ $('pinfo').textContent=EVENTS[EVK].th+' · '+(navigator.onLine?'ออนไลน์':'ไม่มีอินเทอร์เน็ต')+' · กล้อง: '+(CAM.on?'พร้อม':CAM.want!=='0'?'เปิดไม่ได้ ('+CAM.err+')':'ปิด')+(KBTH?' · แป้นพิมพ์เป็นภาษาไทย ระบบแปลงให้แล้ว ถ้าสแกนไม่ผ่านให้เปลี่ยนเป็น English':'');
+ $('hist').innerHTML=HIST.slice(0,80).map(h=>'<div><span>'+esc(h.t)+'</span><b>'+esc(LBL[h.s]||h.s)+'</b><span>'+esc(h.x)+'</span></div>').join('')||'<p>ยังไม่มีการสแกน</p>'}
+
+/* queue so fast consecutive scans are all checked, in order */
+const Q=[],DONE={},UNSURE={};let running=false,current='',shownAt=0;
+function enqueue(raw){const tk=tokenOf(raw);
+ if(!tk){care('อ่าน QR นี้ไม่ได้','Not a concert ticket','กรุณาเปิด QR จากบัตรของงานนี้','Please show the QR on your ticket','ไม่ใช่ QR บัตรของงานนี้');addHist('bad','ไม่ใช่ QR บัตร');return}
+ /* the scanner often reads one ticket twice: never turn a guest we just welcomed into "already used" */
+ if(tk===current||Q.includes(tk)||Date.now()-(DONE[tk]||0)<5000)return;
+ Q.push(tk);pump()}
+async function check(tk){let r=null;
+ for(let a=0;a<2&&!r;a++){try{r=await call('checkin',[tk,PIN]);if(r&&r.s==='invalid'&&/[A-Z]/.test(tk)&&/^[0-9A-Fa-f]+$/.test(tk))r=await call('checkin',[tk.toLowerCase(),PIN])}catch(e){UNSURE[tk]=UNSURE[tk]||Date.now()}}
+ /* our own earlier try got through but its answer was lost: the guest is checked in, not a reused ticket */
+ if(r&&r.s==='used'&&UNSURE[tk]&&sameMoment(r.time,UNSURE[tk]))r.s='ok';
+ return r}
+function sameMoment(t,since){const m=String(t||'').match(/(\d{1,2}):(\d{2})/);if(!m||Date.now()-since>600000)return false;const d=new Date(since);let x=(+m[1]*60+ +m[2])-(d.getHours()*60+d.getMinutes());return x>=-1&&x<=2}
+async function pump(){if(running)return;running=true;
+ while(Q.length){const tk=current=Q.shift();const w=shownAt+1800-Date.now();if(w>0)await sleep(w); /* let each guest see their own result */
+  busy();const r=await check(tk);current='';
+  if(!r){CAM.seen={};CAM.pause=Date.now()+4000;care('กรุณาสแกนอีกครั้ง','Please scan again','ระบบเชื่อมต่อช้า ใช้บัตรใบเดิมได้เลย','Slow connection. Use the same ticket','อินเทอร์เน็ตมีปัญหา');addHist('net','สแกนใบเดิมอีกครั้ง')}
+  else if(r.s==='pin'){PIN='';LS.del('ci_pin_'+EVK);Q.length=0;idle();openSetup('PIN ไม่ถูกต้อง');break}
+  else if(r.s==='ok'){DONE[tk]=Date.now();delete UNSURE[tk];welcome(r);addHist('ok',r.seat+' · '+r.name+' · '+r.no)}
+  else if(r.s==='used'){care('บัตรนี้เช็กอินไปแล้ว','Already checked in','กรุณาติดต่อทีมงานของเรา','Please see our team',r.seat+' · '+((r.date?r.date+' ':'')+(r.time||'')));addHist('used',r.seat+' · '+r.name+' · '+r.no+' · เข้าเมื่อ '+r.time)}
+  else{care('ขออภัย ไม่พบบัตรใบนี้','Ticket not found','กรุณาติดต่อทีมงานของเรา','Please see our team','ไม่พบบัตร หรือบัตรถูกยกเลิก');addHist('bad','ไม่พบบัตร/ยกเลิก')}shownAt=Date.now()}
+ running=false}
+
+/* scanner = keyboard: collect characters, submit on Enter (or after a short pause if the scanner sends no Enter) */
+const inp=$('scan');let pauseT=null;
+inp.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();clearTimeout(pauseT);const v=inp.value;inp.value='';if(v.trim())enqueue(v)}});
+inp.addEventListener('input',()=>{clearTimeout(pauseT);pauseT=setTimeout(()=>{const v=inp.value;if(tokenOf(v)){inp.value='';enqueue(v)}},350)});
+const modalOpen=()=>!$('setup').hidden||!$('panel').hidden||!$('tap').hidden;
+function focusScan(){if(!modalOpen()&&document.activeElement!==inp)inp.focus({preventScroll:true})}
+setInterval(focusScan,700);document.addEventListener('click',focusScan);
+
+/* iPad camera as the reader. A ticket counts once while it stays in view; it must leave for 3 s before it is read again,
+   so a copy shown by the next person is still checked. Frames are decoded on the iPad and never kept or sent. */
+const CAM={on:false,want:LS.get('ci_mode')||(Math.min(innerWidth,innerHeight)<600?'environment':'user'),seen:{},pause:0,err:'',ready:null};
+const cvs=document.createElement('canvas'),c2=cvs.getContext('2d',{willReadFrequently:true}),vid=$('vid');
+async function camStart(){if(CAM.want==='0'){camStop();return}
+ if(CAM.on&&CAM.mode!==CAM.want)CAM.on=false;vid.style.transform=CAM.want==='user'?'':'none';
+ try{if(!navigator.mediaDevices)throw new Error('no camera');
+  CAM.ready=CAM.ready||ZXingWASM.prepareZXingModule({overrides:window.ZXING_BINARY?{wasmBinary:window.ZXING_BINARY}:{locateFile:f=>f.endsWith('.wasm')?'zxing.wasm':f},fireImmediately:true});
+  const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:CAM.want,width:{ideal:1280},height:{ideal:720}}});
+  if(vid.srcObject)vid.srcObject.getTracks().forEach(t=>t.stop());
+  st.getVideoTracks()[0].onended=()=>{CAM.on=false;setTimeout(camStart,1000)};
+  vid.srcObject=st;await vid.play();await CAM.ready;const first=!CAM.on;CAM.on=true;CAM.mode=CAM.want;CAM.err='';if(first){idle();camLoop()}
+ }catch(e){CAM.err=e.name||String(e);$('evs').textContent='เปิดกล้องไม่ได้ กรุณาอนุญาตกล้องแล้วโหลดหน้านี้ใหม่ · Camera is off';CAM.ready=null;camStop()}}
+function camStop(){CAM.on=false;if(vid.srcObject){vid.srcObject.getTracks().forEach(t=>{t.onended=null;t.stop()});vid.srcObject=null}if(!running&&document.body.classList[0]==='idle')idle();else document.body.classList.remove('usecam','phone')}
+let looping=false;
+async function camLoop(){if(looping)return;looping=true;
+ while(CAM.on){await sleep(70);if(vid.readyState<2||modalOpen()||document.hidden||Date.now()<CAM.pause)continue;
+  try{const w=cvs.width=vid.videoWidth,h=cvs.height=vid.videoHeight;c2.drawImage(vid,0,0);
+   const f=await ZXingWASM.readBarcodes(c2.getImageData(0,0,w,h),{formats:['QRCode'],tryHarder:true,maxNumberOfSymbols:4});
+   /* a printed sheet can show several tickets: take the one nearest the middle */
+   const off=b=>{const p=b.position;return Math.hypot((p.topLeft.x+p.bottomRight.x-w)/2,(p.topLeft.y+p.bottomRight.y-h)/2)};
+   const b=f.filter(x=>x.text).sort((a,b)=>off(a)-off(b))[0];if(b)camRead(b.text)}catch(e){CAM.err=String(e)}}
+ looping=false}
+function camRead(t){const n=Date.now(),was=CAM.seen[t]||0;CAM.seen[t]=n;if(n-was<3000)return;enqueue(t)}
+
+/* clock, connection dot, screen always on */
+function tick(){$('clock').textContent=hm(new Date());$('dot').className=navigator.onLine&&(PIN||DEMO)?'on':''}
+setInterval(tick,5000);addEventListener('online',tick);addEventListener('offline',tick);
+async function wake(){try{await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){wake();if(CAM.want!=='0'&&!modalOpen())camStart()}});
+
+/* staff panel: press and hold the clock, so guests do not open it by accident */
+let holdT=null;const hold=$('staff');
+hold.addEventListener('pointerdown',()=>{holdT=setTimeout(()=>{renderHist();$('panel').hidden=false},900)});
+['pointerup','pointerleave','pointercancel'].forEach(x=>hold.addEventListener(x,()=>clearTimeout(holdT)));
+hold.addEventListener('contextmenu',e=>e.preventDefault());
+$('pclose').onclick=()=>{$('panel').hidden=true;focusScan()};
+$('pset').onclick=()=>{$('panel').hidden=true;openSetup('')};
+
+function openSetup(msg){$('sev').innerHTML=Object.entries(EVENTS).map(([k,v])=>'<option value="'+k+'"'+(k===EVK?' selected':'')+'>'+esc(v.th)+'</option>').join('');$('spin').value='';$('scam').value=CAM.want;$('serr').textContent=msg;$('setup').hidden=false;setTimeout(()=>$('spin').focus(),50)}
+$('sgo').onclick=async()=>{const k=$('sev').value,p=$('spin').value.trim()||(k===EVK?PIN:'');if(!p&&!DEMO){$('serr').textContent='กรุณาใส่ PIN';return}
+ beep('ok');$('sgo').disabled=true;$('serr').textContent='กำลังตรวจ PIN…';const prev=EVK;EVK=k;
+ try{if(!DEMO){const r=await call('checkin',['0000000000000000PINCHECK',p]);if(r.s==='pin'){$('serr').textContent='PIN ไม่ถูกต้อง';EVK=prev;return}
+   PIN=p;LS.set('ci_ev',k);LS.set('ci_pin_'+k,p)}
+  CAM.want=$('scam').value;LS.set('ci_mode',CAM.want);$('setup').hidden=true;start();camStart()}catch(e){$('serr').textContent='ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง';EVK=prev}finally{$('sgo').disabled=false}};
+$('spin').addEventListener('keydown',e=>{if(e.key==='Enter')$('sgo').click()});
+/* camera refused or missing: tell staff on the waiting screen, not only in the panel */
+$('tap').onclick=()=>{$('tap').hidden=true;beep('ok');wake();focusScan();camStart()};
+function start(){const E=EVENTS[EVK];$('ev').innerHTML=E.title.map(esc).join('<br>');$('evs').textContent=E.sub;$('photo').style.backgroundImage=E.photo?'url("'+E.photo+'")':'';if(!DEMO)loadHist();tick();idle();wake();focusScan()}
+start();
+if(DEMO){$('tap').hidden=false;$('demo').hidden=false;$('demo').onclick=e=>{const d=e.target.dataset.d;if(!d||running)return;demoNext=d;enqueue(Array.from({length:24},()=>'0123456789abcdef'[Math.random()*16|0]).join(''))}}
+else if(PIN)$('tap').hidden=false;else openSetup('');
+</script>
+</body>
+</html>
