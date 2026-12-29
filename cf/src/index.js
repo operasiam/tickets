@@ -239,7 +239,15 @@ async function order(env, e, no, email) {
   return o;
 }
 
-const label = id => { const m = String(id).match(/^(\d)([A-Z]+)(\d+)$/); return m ? `Level ${m[1]} · ${m[2]}${m[3]}` : id; };
+// Valentine Gala seats are zone+row+'-'+seat (G1-5): word zone names, rows restart at 1 in every zone (Nath, 30 Dec 2026)
+const ZONE_NAMES = { L: 'Love Zone', G: 'Gold', R: 'Rose', P: 'Pearl' };
+const label = id => {
+  const v = String(id).match(/^([A-Z])(\d)-(\d+)$/);
+  if (v && ZONE_NAMES[v[1]]) return `${ZONE_NAMES[v[1]]} · Row ${v[2]} · Seat ${v[3]}`;
+  const m = String(id).match(/^(\d)([A-Z]+)(\d+)$/); return m ? `Level ${m[1]} · ${m[2]}${m[3]}` : id;
+};
+// Love Zone sofas are sold only as a whole sofa: seat n goes with n+1 (odd) or n-1 (even) in the same row
+const sofaPartner = id => { const m = String(id).match(/^L(\d)-(\d+)$/); if (!m) return null; const n = +m[2]; return `L${m[1]}-${n % 2 ? n + 1 : n - 1}`; };
 const ticketUrl = (env, token) => `${env.TICKET_URL || 'https://tickets.maxproduction.co.th/t/'}?t=${token}`;
 const bkk = t => new Date(t + 7 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
 
@@ -249,6 +257,8 @@ async function hold(env, e, ids, f, origin) {
   if (!Array.isArray(ids) || !ids.length) fail('เลือกที่นั่ง / Choose seats');
   ids = [...new Set(ids.map(x => clean(x, 8)))];
   if (ids.length > e.max_seats) fail(`จองได้สูงสุด ${e.max_seats} ที่ / Up to ${e.max_seats} seats`);
+  const half = ids.filter(i => { const p = sofaPartner(i); return p && !ids.includes(p); });
+  if (half.length) fail(`โซฟาขายเป็นคู่เท่านั้น กรุณาเลือกทั้งตัว (${half.map(i => `${i} + ${sofaPartner(i)}`).join(', ')}) / Sofas are sold as a pair only`);
   const name = clean(f.name, 80), email = clean(f.email, 120), phone = clean(f.phone, 30);
   if (!name || !EMAIL.test(email) || phone.replace(/\D/g, '').length < 9) fail('กรอกชื่อ อีเมล และเบอร์โทรให้ครบ / Please fill in name, email and phone');
   if (!f.pdpa) fail('กรุณายินยอมการใช้ข้อมูล / Please accept the privacy consent');
@@ -395,6 +405,9 @@ async function checkin(env, e, token, pin) {
   if (r) return { s: 'ok', seat: label(r.seat), name: r.name, no: r.order_no, time: bkk(t) };
   const x = await env.DB.prepare('SELECT * FROM tickets WHERE token=? AND event_id=?').bind(token, e.id).first();
   if (x && x.status === 'ok') return { s: 'used', seat: label(x.seat), name: x.name, no: x.order_no, time: bkk(x.checked_at) };
+  // a valid ticket for another show (e.g. Valentine Sat 13 scanned on Sun 14): refuse and say which day it is for
+  const o = await env.DB.prepare("SELECT t.seat, t.name, t.order_no, ev.when_text FROM tickets t JOIN events ev ON ev.id=t.event_id WHERE t.token=? AND t.event_id<>? AND t.status='ok'").bind(token, e.id).first();
+  if (o) return { s: 'other', seat: label(o.seat), name: o.name, no: o.order_no, when: o.when_text };
   return { s: 'invalid' };
 }
 
@@ -565,4 +578,4 @@ async function mockPay(env, url, req) {
 <p><a href="${h(e.site_url)}">Cancel and go back</a></p>`, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
 
-export const _test = { quote, label };
+export const _test = { quote, label, sofaPartner };
