@@ -185,14 +185,40 @@ test('serves a copy of the sales page wired to this Worker', async () => {
   assert.match(j, /e\/jw2027'/);
 });
 
-test('Valentine Gala (love2027): New Year map, own zones, Early Bird prices, served page', async () => {
-  const c = await (await mf.dispatchFetch(`http://w.test/e/love2027?api=getConfig&a=[]`)).json();
-  assert.deepEqual(Object.fromEntries(Object.entries(c.result.zones).map(([k, z]) => [z.name, [z.price, z.full]])), { A: [2000, 2400], B: [1250, 1500], C: [750, 900] });
-  const s = await (await mf.dispatchFetch(`http://w.test/e/love2027?api=getSeats&a=[]`)).json();
-  assert.equal(s.result.length, 330);
+test('Valentine Gala: two shows, 224 seats each, word zones, sofas sold only as a pair', async () => {
+  const api = async (ev, fn, ...a) => (await mf.dispatchFetch(`http://w.test/e/${ev}?api=${fn}&a=${encodeURIComponent(JSON.stringify(a))}`)).json();
+  for (const ev of ['love2027sat', 'love2027']) {
+    const c = await api(ev, 'getConfig');
+    assert.deepEqual(Object.fromEntries(Object.entries(c.result.zones).map(([k, z]) => [k, [z.name, z.price, z.full]])),
+      { L: ['Love Zone', 3500, 3500], G: ['Gold', 2000, 2500], R: ['Rose', 1250, 1500], P: ['Pearl', 1000, 1200] });
+    const s = await api(ev, 'getSeats');
+    assert.equal(s.result.length, 224);
+  }
+  // half a sofa is refused, a whole sofa is taken, and the other day's seat stays free
+  const half = await api('love2027sat', 'hold', ['L1-3'], buyer(41));
+  assert.equal(half.ok, false);
+  assert.match(half.error, /pair/);
+  const odd = await api('love2027sat', 'hold', ['L1-4', 'L1-5'], buyer(42));
+  assert.equal(odd.ok, false);
+  const pair = await api('love2027sat', 'hold', ['L1-3', 'L1-4'], buyer(43));
+  assert.equal(pair.ok, true, pair.error);
+  assert.equal(pair.result.amt <= 7000 && pair.result.base, 7000);
+  assert.match(pair.result.no, /^LV13-/);
+  // Family discount (4 seats = 15%) skips Love Zone: 2 sofas = 14,000 full price; 1 sofa + 4 Gold = 7,000 + 8,000 less 15% of the Gold
+  const two = await api('love2027', 'hold', ['L2-1', 'L2-2', 'L2-3', 'L2-4'], buyer(44));
+  assert.equal(two.ok, true, two.error);
+  assert.equal(two.result.amt, 14000);
+  const mix = await api('love2027', 'hold', ['L2-5', 'L2-6', 'G4-1', 'G4-2', 'G4-3', 'G4-4'], buyer(45));
+  assert.equal(mix.ok, true, mix.error);
+  assert.equal(mix.result.amt, 7000 + 8000 - 1200);
+  const st = id => db.prepare('SELECT status FROM seats WHERE event_id=? AND id=?').bind('love2027', id).first();
+  assert.equal((await st('L1-3')).status, 0);
+  const tk = await api('love2027sat', 'checkin', 'nope', '0');
+  assert.equal(tk.ok, true);
   const t = await (await mf.dispatchFetch('http://w.test/love/')).text();
   assert.match(t, /WEST SIDE STORY/);
   assert.match(t, /const API='http:\/\/w\.test\/e\/love2027'/);
+  assert.match(t, /love2027sat/);
   assert.doesNotMatch(t, /fbevents|script\.google\.com/);
 });
 

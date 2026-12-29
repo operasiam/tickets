@@ -52,13 +52,22 @@ var EVENTS = {
     cf: 'jw2027',
     zones: [['V', 'Super VIP', 4900, ''], ['P', 'Premium', 2900, ''], ['G', 'Gold', 1900, ''], ['S', 'Silver', 1500, ''], ['T', 'Standard', 900, '']]
   },
+  // Valentine Gala, two shows (Nath 30 Dec 2026), each its own Cloudflare event; Love Zone price is per seat (7,000 a sofa)
+  love2027sat: {
+    sheet: null,          // dashboard sheet made on first use (Script Property SHEET_love2027sat)
+    sheetName: 'Dashboard · Valentine Gala Sat 13 Feb 2027',
+    earlyEnd: null,
+    vipPrefix: 'LV13-VIP-',
+    cf: 'love2027sat',
+    zones: [['L', 'Love Zone', 3500, 3500], ['G', 'Gold', 2500, 2000], ['R', 'Rose', 1500, 1250], ['P', 'Pearl', 1200, 1000]]
+  },
   love2027: {
     sheet: null,          // no booking sheet: a dashboard sheet is made on first use (Script Property SHEET_love2027)
     sheetName: 'Dashboard · Love Concert 14 Feb 2027',
     earlyEnd: null,
-    vipPrefix: 'LV27-VIP-',
+    vipPrefix: 'LV14-VIP-',
     cf: 'love2027',
-    zones: [['3', 'Zone A', 2400, 2000], ['1', 'Zone B', 1500, 1250], ['2', 'Zone C', 900, 750]]
+    zones: [['L', 'Love Zone', 3500, 3500], ['G', 'Gold', 2500, 2000], ['R', 'Rose', 1500, 1250], ['P', 'Pearl', 1200, 1000]]
   }
 };
 
