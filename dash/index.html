@@ -276,6 +276,7 @@ a{color:var(--acc)}
 #ddlg{text-align:center;width:440px}#ddlg h3{margin:0;font-size:17px}#ddlg .amt{font-size:40px;font-weight:700;line-height:1.2}#ddlg img.pp{width:100%;max-width:320px;height:auto;display:block;margin:8px auto}
 #ddlg .tk{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}#ddlg .tk b{display:block;font-size:20px;margin-bottom:8px}#ddlg .tk canvas,#ddlg .tk img{margin:0 auto;max-width:100%}
 #ddlg .row{justify-content:center}#ddlg .okp{color:#1d7a43;font-size:26px;font-weight:700}
+.gsum{display:inline-flex;align-items:center;gap:8px;flex-wrap:nowrap;white-space:nowrap;background:#fff;border:1px solid var(--line,#e7e1d8);border-radius:999px;padding:5px 12px;font-size:12.5px;color:var(--ink2,#555)}.gsum b{color:var(--ink,#222);font-weight:700}.gsum i{font-style:normal;font-weight:700;color:var(--ink,#222)}.gsum a{color:var(--ink2,#555);text-decoration:none;border-left:1px solid var(--line,#e7e1d8);padding-left:10px}.gsum a.on{color:var(--acc,#d97757);font-weight:700}
 </style>
 </head>
 <body>
@@ -288,7 +289,7 @@ a{color:var(--acc)}
 <div><a class="brand" href="#/" style="text-decoration:none;display:block">OPERA SIAM · DASHBOARD</a><h1 id="evname"></h1><div class="sub" id="evsub"></div></div>
 <div class="hcol"><a class="hbtn hsale" id="hsale" target="_blank" rel="noopener" hidden>Go to Event Page ↗</a>
 <div class="hdr-r">
-<span class="upd"><span class="live" id="live"></span><span id="upd"></span></span>
+<span class="gsum" id="gsum" hidden></span><span class="upd"><span class="live" id="live"></span><span id="upd"></span></span>
 <a class="hbtn hhome" id="hhome" href="#/" hidden>← All events</a><a class="hbtn" id="hteam" href="#/team" hidden>Team &amp; permissions</a><a class="hbtn" id="haudit" href="#/audit" hidden>Audit log</a>
 <span class="onw" id="onw" hidden><button class="hbtn onb" id="onb" aria-expanded="false"><i class="ond"></i><span id="onn"></span></button><div class="onp" id="onp" hidden></div></span>
 <span class="pill" id="role"></span>
@@ -544,7 +545,7 @@ $('out').onclick=()=>{ONL=null;$('onw').hidden=true;api('logout').catch(()=>{});
 $('vs').innerHTML=VST.slice(0,3).map(v=>'<option value="'+v[0]+'">'+v[1]+'</option>').join('');
 
 // ---- load ----
-async function load(){const k=EVK;try{const d=await api('data',k);mapCheck(k,d.seats);d.seats=onMap(k,d.seats);ALL[k]=d;if(k!==EVK||!ROUTE.ev)return;D=d;$('live').classList.remove('off');render()}catch(e){if(signinErr(e))return;$('live').classList.add('off');$('upd').textContent='Could not load, retrying'}}
+async function load(){const k=EVK;try{const G=EVENTS[k].group?Object.keys(EVENTS).filter(x=>x!==k&&EVENTS[x].group===EVENTS[k].group):[];G.forEach(x=>api('data',x).then(r=>{r.seats=onMap(x,r.seats);ALL[x]=r;if(EVK===k)hdr()}).catch(()=>{}));const d=await api('data',k);mapCheck(k,d.seats);d.seats=onMap(k,d.seats);ALL[k]=d;if(k!==EVK||!ROUTE.ev)return;D=d;$('live').classList.remove('off');render()}catch(e){if(signinErr(e))return;$('live').classList.add('off');$('upd').textContent='Could not load, retrying'}}
 async function loadAll(){try{const ks=Object.keys(EVENTS),r=await Promise.all(ks.map(k=>api('data',k).catch(e=>{if(e.message==='signin'||String(e.message).startsWith('notallowed'))throw e;return null})));if(!r.some(Boolean))throw new Error('no data');ks.forEach((k,i)=>{if(!r[i])return;mapCheck(k,r[i].seats);r[i].seats=onMap(k,r[i].seats);ALL[k]=r[i]});$('live').classList.remove('off');if(!ROUTE.ev)renderHome()}catch(e){if(signinErr(e))return;$('live').classList.add('off');$('upd').textContent='Could not load, retrying'}}
 setInterval(()=>{if(!ME||busy||document.visibilityState!=='visible'||ROUTE.pg==='team'||ROUTE.pg==='audit')return;ROUTE.ev?(D&&load()):loadAll()},60000);
 // ---- who is online now: ping every 60 s while the tab is visible ----
@@ -585,7 +586,9 @@ function renderHome(){$('evname').textContent='All events';document.body.classLi
    return sep+'<a class="evc'+(c==='past'?' past':'')+'" href="#/'+k+'/overview"><div class="po'+(e.poster?' has':'')+'"><div class="ph">'+esc(e.en)+'</div>'+(e.poster?'<img alt="" src="'+esc(e.poster)+'" onerror="this.parentNode.classList.remove(\'has\');this.remove()">':'')+'<span class="badge '+c+'">'+lab+'</span></div><div class="bd"><h3>'+evTitle(k)+'</h3><div class="m">'+esc(G?'Sat 13 & Sun 14 Feb 2027 · 7:00 PM · 2 shows · Banyan Tree Bangkok, 10th floor':e.subEn)+'</div>'+(dl>0?'<div class="m" style="color:var(--acc)">'+dl+(dl>1?' days':' day')+' to go</div>':'')+
     (G?days:'')+'<div class="st">'+(q?'<div><b>'+q.sold+'</b><small style="color:var(--ink2)"> / '+q.cap+'</small><span>seats sold</span></div><div><b>'+B(q.m.net)+'</b><span>after deductions (est.)</span><em class="gr">'+B(q.m.g)+' before deductions</em></div><div style="margin-left:auto;text-align:right"><b>'+Math.round(q.sold/q.cap*100)+'%</b><span>sold</span></div>':'<div class="m">Loading…</div>')+'</div></div></a>'}).join('')}
 function hdr(){const admin=ME&&ME.role==='admin';$('role').textContent=(OWN()?'Owner':admin?'Admin':'View only')+' · '+(ME?ME.email:'');$('hhome').hidden=!ROUTE.ev&&ROUTE.pg==='home';const su=ROUTE.ev&&PAGEURL[ROUTE.ev];$('hsale').hidden=!su;if(su)$('hsale').href=new URL(su,location.href).href;$('hteam').hidden=!(OWN()&&!ROUTE.ev);$('haudit').hidden=!(can('audit')&&!ROUTE.ev);$('role').className='pill'+(admin?' adm':'');
-  const d=ROUTE.ev?D:ALL[Object.keys(ALL)[0]];if(d)$('upd').textContent='Updated '+tfmt(d.now)+' · every 60 s'}
+  const d=ROUTE.ev?D:ALL[Object.keys(ALL)[0]];if(d)$('upd').textContent='Updated '+tfmt(d.now)+' · every 60 s';gsum()}
+// two-show events (Nath Dec 30): small combined summary of all days, left of the update time
+function gsum(){const el=$('gsum');if(!el)return;const g=ROUTE.ev&&EV&&EV.group;if(!g){el.hidden=true;return}const G=Object.keys(EVENTS).filter(x=>EVENTS[x].group===g).sort((a,b)=>Date.parse(EVENTS[a].show)-Date.parse(EVENTS[b].show)),qs=G.map(x=>ALL[x]?quick(x,ALL[x]):null);if(!qs.every(Boolean)){el.hidden=true;return}const so=qs.reduce((t,x)=>t+x.sold,0),cap=qs.reduce((t,x)=>t+x.cap,0),net=qs.reduce((t,x)=>t+x.m.net,0),gr=qs.reduce((t,x)=>t+x.m.g,0);el.hidden=false;el.title='All shows together: seats sold (paid + comps + held) and money in before deductions; '+B(net)+' after deductions (est.)';el.innerHTML='<b>Both shows</b><span><i>'+so+'</i>/'+cap+' · <i>'+Math.round(so/cap*100)+'%</i></span><span><i>'+B(gr)+'</i></span>'+G.map((x,i)=>'<a href="#/'+x+'/'+(ROUTE.pg||'overview')+'" class="'+(x===EVK?'on':'')+'">'+esc(String(EVENTS[x].day).split(' ')[0])+' '+qs[i].sold+'</a>').join('')}
 
 // ---- derive ----
 let M={};
