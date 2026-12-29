@@ -112,7 +112,7 @@ function doPost(e) {
       case 'data': r = data_(ev_(a[0]), user); break;
       case 'seats': r = seats_(ev_(a[0])); break;
       case 'funnel': ev_(a[0]); r = cf_({ cf: a[0] }, 'funnel'); break;   // visitor + booking-step totals, all events
-      case 'metaAds': r = metaAds_(ev_(a[0])); break;   // Meta Ads record: every ad of this event, read only
+      case 'metaAds': r = metaAds_(user, ev_(a[0])); break;   // Meta Ads record: owner only (Nath, Dec 30), read only
       case 'hold': r = admin_(user, ev_(a[0]), 'hold', a[1]); break;
       case 'vip': r = admin_(user, ev_(a[0]), 'vip', a[1]); break;
       case 'release': r = admin_(user, ev_(a[0]), 'release', a[1]); break;
@@ -634,7 +634,8 @@ function metaRows_(sh, w) {
   return n > 0 ? sh.getRange(2, 1, n, w).getValues() : [];
 }
 function metaDay_(v) { return v instanceof Date ? Utilities.formatDate(v, 'Asia/Bangkok', 'yyyy-MM-dd') : String(v); }
-function metaAds_(ev) {
+function metaAds_(user, ev) {
+  if (user.tier !== 'owner') throw new Error('readonly');
   var props = PropertiesService.getScriptProperties(), auto = !!props.getProperty('META_TOKEN'), err = '';
   if (auto) { try { metaRefresh_(props); } catch (e) { err = 'Meta did not answer'; console.warn('meta refresh: ' + metaSafe_(e)); } }
   var ss = metaBook_(), num = function (v) { return v === '' || v == null ? null : Number(v); }, ids = {}, lost = {}, at = '';
