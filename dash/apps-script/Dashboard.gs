@@ -68,6 +68,16 @@ var EVENTS = {
     vipPrefix: 'LV14-VIP-',
     cf: 'love2027',
     zones: [['L', 'Love Zone', 3500, 3500], ['G', 'Gold', 2500, 2000], ['R', 'Rose', 1500, 1250], ['P', 'Pearl', 1200, 1000]]
+  },
+  // Daiku 2026 (21 Nov 2026), sold on Ticketmelon: finished event kept as a record. Read only for everyone;
+  // the private sheet (Script Property SHEET_daiku2026) has the usual tabs plus Record (A key, B value as JSON).
+  daiku2026: {
+    sheet: null,
+    record: true,
+    earlyEnd: null,
+    vipPrefix: 'DK26-COMP-',
+    zones: [['A1', 'A1', 2000, ''], ['A2', 'A2', 2000, ''], ['B1', 'B1', 1000, ''], ['B2', 'B2', 1000, ''], ['B3', 'B3', 1000, ''],
+      ['C1', 'C1', 600, ''], ['C2', 'C2', 600, ''], ['C3', 'C3', 600, ''], ['C4', 'C4', 600, ''], ['C5', 'C5', 600, ''], ['C6', 'C6', 600, '']]
   }
 };
 
@@ -132,6 +142,7 @@ function ev_(key) {
   if (!ev.sheet) {
     var props = PropertiesService.getScriptProperties(), pk = 'SHEET_' + key;
     ev.sheet = props.getProperty(pk);
+    if (!ev.sheet && ev.record) throw new Error('Record sheet not connected (Script Property ' + pk + ')');
     if (!ev.sheet) {
       var lock = LockService.getScriptLock(); lock.waitLock(20000);
       try {
@@ -384,7 +395,7 @@ function iso_(v) {
 
 function seatList_(v) {
   return String(v || '').split(/[\s,\/·]+/).map(function (s) { return s.trim(); })
-    .filter(function (s) { return /^\d[A-Z]\d+$/.test(s); });
+    .filter(function (s) { return /^\d[A-Z]{1,2}\d+$/.test(s); });
 }
 
 function mask_(name) {
@@ -434,7 +445,7 @@ function data_(ev, user) {
     });
   }
   return { now: new Date().toISOString(), earlyEnd: ev.earlyEnd, role: user.role, tier: user.tier, can: user.can, seats: seats,
-    orders: orders, vip: vip, log: log, tix: tix, other: otherRev_()[ev.key] || null };
+    orders: orders, vip: vip, log: log, tix: tix, other: otherRev_()[ev.key] || null, rec: ev.record ? recRows_(ss) : null };
 }
 
 function cfData_(ev, user) {
@@ -456,6 +467,13 @@ function cfData_(ev, user) {
   }
   return { now: d.now, earlyEnd: ev.earlyEnd, role: user.role, tier: user.tier, can: user.can, seats: d.seats,
     orders: orders, vip: vip, log: log, tix: d.tix, other: otherRev_()[ev.key] || null, backend: 'cloudflare' };
+}
+
+// Record tab of a finished event: totals only, no buyer data
+function recRows_(ss) {
+  var o = {};
+  rows_(ss, 'Record').forEach(function (r) { if (r[0]) { try { o[String(r[0])] = JSON.parse(String(r[1])); } catch (e) { o[String(r[0])] = String(r[1]); } } });
+  return o;
 }
 
 // Seats: [id, status 0 free / 1 checking out / 2 sold / 3 held, tag]
@@ -577,6 +595,7 @@ function otherRev_() {
   try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('OTHER_REV') || '{}') || {}; } catch (e) { return {}; }
 }
 function otherRevSave_(user, ev, p) {
+  noRecord_(ev);
   if (user.tier !== 'owner') throw new Error('readonly');
   p = p || {};
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
@@ -621,6 +640,7 @@ function firstSale_(ss) {
   return first;
 }
 function priceLock_(user, ev, why) {
+  noRecord_(ev);
   need_(user, 'prices');
   if (why !== 'published' && why !== 'ads') throw new Error('bad');
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
@@ -628,6 +648,7 @@ function priceLock_(user, ev, why) {
   return prices_(user, ev);
 }
 function lockState_(ev, ss) {
+  if (ev.record) return { at: '2026-11-21T11:00:00.000Z', by: 'system', why: 'Event finished' };
   var l = priceLocks_()[ev.key];
   if (l) return l;
   var f = ev.cf ? cf_(ev, 'data').first_paid : firstSale_(ss);
@@ -665,6 +686,7 @@ function pubPrices_(ev) {
   return { zones: p.zones.map(function (z) { return { id: z.id, name: z.name, full: z.full, eb: z.eb }; }), ebUntil: p.ebUntil };
 }
 function priceSave_(user, ev, p) {
+  noRecord_(ev);
   need_(user, 'prices');
   p = p || {};
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
@@ -711,7 +733,10 @@ function clean_(s, n) {
   return String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').replace(/^[=+\-@]+/, '').trim().slice(0, n || 200);
 }
 
+function noRecord_(ev) { if (ev.record) throw new Error('readonly'); }
+
 function admin_(user, ev, op, p) {
+  noRecord_(ev);
   need_(user, op === 'vip' || op === 'vipUpdate' ? 'vip' : 'seats');
   p = p || {};
   if (ev.cf && op !== 'vipUpdate') return cfAdmin_(user, ev, op, p);
