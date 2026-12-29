@@ -34,6 +34,8 @@ export default {
         return J({ ok: true, result });
       }
       if (url.pathname === '/c' && req.method === 'POST') return await count(env, req);
+      if (url.pathname === '/n') return await signup(env, req, url);
+      if (url.pathname === '/n/off') return await unsubscribe(env, req, url);
       if (url.pathname === '/beam/webhook' && req.method === 'POST') return await beamWebhook(env, req);
       // copies of the sales pages wired to this Worker, so the live site stays untouched while testing
       const pg = url.pathname.match(/^\/(fidelio|johnwilliams|love)\/?$/);
@@ -86,6 +88,64 @@ async function funnel(env, ev) {
   const { results } = await env.DB.prepare('SELECT day,src,dev,step,views,people,new_people FROM steps WHERE event_id=? AND day>=? ORDER BY day')
     .bind(ev, day7(now() - 120 * 864e5)).all();
   return { today: day7(now()), rows: results.map(r => [r.day, r.src, r.dev, r.step, r.views, r.people, r.new_people]) };
+}
+
+// ---------- "tell me when tickets go on sale" list ----------
+// GET /n?e=<event> -> {open}: once real sales open, the sign-up page sends people on to the sales page (same QR, same link).
+// POST /n {e, email, other, news, s}. The answer is the same for a new and a known address, so nobody can look up who is listed.
+const NOTIFY = { fidelio2027: 'jw2027', jw2027: 'fidelio2027' };
+const tries = { min: 0, n: new Map() };
+async function signup(env, req, url) {
+  const h = { 'access-control-allow-origin': SITE, 'cache-control': 'no-store' };
+  if (req.method === 'GET') {
+    const id = url.searchParams.get('e');
+    if (!NOTIFY[id]) return J({ ok: false }, 404, h);
+    const e = await event(env, id);
+    return J({ ok: true, open: isOpen(e) && !e.test }, 200, h);
+  }
+  if (req.method !== 'POST' || req.headers.get('origin') !== SITE) return J({ ok: false }, 403, h);
+  // per address and minute, in memory only (never stored); high because a whole audience can share one hotel Wi-Fi address
+  const min = Math.floor(now() / 60e3), ip = req.headers.get('cf-connecting-ip') || '';
+  if (tries.min !== min) { tries.min = min; tries.n.clear(); }
+  const n = (tries.n.get(ip) || 0) + 1; tries.n.set(ip, n);
+  if (n > 120) return J({ ok: false, error: 'busy' }, 429, h);
+  try {
+    const raw = await req.text();
+    let b = null;
+    try { b = raw.length < 1000 ? JSON.parse(raw) : null; } catch {}
+    if (!b || !NOTIFY[b.e]) return J({ ok: false, error: 'bad request' }, 400, h);
+    const email = String(b.email ?? '').trim().toLowerCase();
+    if (email.length > 120 || /[\u0000-\u001f<>"(),;:\\]/.test(email) || !EMAIL.test(email)) return J({ ok: false, error: 'email' }, 400, h);
+    const src = String(b.s || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 20);
+    // signing up again after unsubscribing puts the address back on the list; the first src stays
+    await env.DB.batch([b.e, ...(b.other === true ? [NOTIFY[b.e]] : [])].map(id => env.DB.prepare(
+      `INSERT INTO signups (email,event_id,news,src,created,token) VALUES (?,?,?,?,?,?)
+       ON CONFLICT(email,event_id) DO UPDATE SET news=CASE WHEN off_at IS NULL THEN MAX(news,excluded.news) ELSE excluded.news END, off_at=NULL`,
+    ).bind(email, id, b.news === true ? 1 : 0, src, now(), hex(16))));
+    return J({ ok: true }, 200, h);
+  } catch (x) {
+    console.error('signup failed', String(x));
+    return J({ ok: false, error: 'system' }, 500, h);
+  }
+}
+// The link in every mail. GET only shows a button (mail scanners open links by themselves); POST takes the address off every list here.
+async function unsubscribe(env, req, url) {
+  const token = String(url.searchParams.get('t') || '').replace(/[^a-f0-9]/g, '').slice(0, 32);
+  const page = (body, s = 200) => new Response(`<!DOCTYPE html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Opera Siam</title><body style="font:18px/1.6 sans-serif;max-width:520px;margin:12vh auto;padding:0 20px;color:#1a1a1a">${body}</body></html>`,
+    { status: s, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+  const row = token && await env.DB.prepare('SELECT email FROM signups WHERE token=?').bind(token).first();
+  if (!row) return page('<p>This link does not work. Reply to the email and we will take you off the list.<br>ลิงก์นี้ใช้ไม่ได้ ตอบกลับอีเมลนั้นเพื่อให้เรานำชื่อออกได้</p>', 404);
+  if (req.method === 'POST') {
+    await env.DB.prepare('UPDATE signups SET off_at=? WHERE email=? AND off_at IS NULL').bind(now(), row.email).run();
+    return page('<p>Done. You will get no more emails from this list.<br>เรียบร้อย คุณจะไม่ได้รับอีเมลจากรายชื่อนี้อีก</p>');
+  }
+  return page('<p>Stop emails about these concerts?<br>ยกเลิกรับอีเมลเกี่ยวกับคอนเสิร์ตเหล่านี้</p><form method="post"><button style="font:inherit;font-weight:700;padding:14px 24px;border:0;border-radius:8px;background:#1a1a1a;color:#fff">Unsubscribe · ยกเลิกรับอีเมล</button></form>');
+}
+async function signupList(env, ev) {
+  const { results } = await env.DB.prepare('SELECT email,news,src,created,token,off_at FROM signups WHERE event_id=? ORDER BY created').bind(ev).all();
+  const on = results.filter(r => !r.off_at), by = {};
+  for (const r of on) by[r.src] = (by[r.src] || 0) + 1;
+  return { total: on.length, off: results.length - on.length, by_src: by, rows: on.map(r => [r.email, r.news, r.src, r.created, r.token]) };
 }
 
 // ---------- event + prices ----------
@@ -434,6 +494,7 @@ async function admin(env, req) {
   if (!env.ADMIN_KEY || req.headers.get('x-admin-key') !== env.ADMIN_KEY) fail('forbidden');
   const b = await req.json().catch(() => ({}));
   if (b.api === 'funnel') return await funnel(env, clean(b.event, 30));
+  if (b.api === 'signups') return await signupList(env, clean(b.event, 30));
   const e = await event(env, clean(b.event, 30));
   // dashboard reads (data, seats) are cached 30 s per event so open dashboard tabs don't re-read every seat row
   // each minute (D1 free plan: 5M rows read per day); staff writes below clear the cache at once

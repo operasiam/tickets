@@ -68,3 +68,9 @@ node test/page-e2e.mjs                   # real Fidelio page -> local Worker -> 
 4. `npx wrangler deploy` (workers.dev, test mode, mock payments) and test with the real pages on a branch preview
 5. Beam playground: set `BEAM_MODE=playground`, check `BEAM_UNIT` with one link, add webhook URL in Beam Lighthouse
 6. Set `sale_open`, `test=0`, `BEAM_MODE=live`; set `API` in the pages; Workers Paid ($5/month) recommended before on-sale day
+
+## "Tell me when tickets go on sale" pages
+`/fidelio/notify/` and `/johnwilliams/notify/` are written by `cf/scripts/notify-pages.mjs` (`--dates` adds full date and hall, only after the hall contract is signed).
+They post to the Worker's `/n`; addresses are in the D1 table `signups`. List for a mailing: `/admin` with `{"api":"signups","event":"jw2027"}`; every mail must carry that row's link `https://<worker>/n/off?t=<token>`.
+Once an event is open for sale and `test` is 0, the page sends people to the sales page, so printed QR codes stay valid.
+Going live, in order: run `migrations/2026-12-30-signups.sql` on D1, deploy the Worker, merge to main.
