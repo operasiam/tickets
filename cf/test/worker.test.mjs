@@ -204,6 +204,13 @@ test('Valentine Gala: two shows, 224 seats each, word zones, sofas sold only as 
   assert.equal(pair.ok, true, pair.error);
   assert.equal(pair.result.amt <= 7000 && pair.result.base, 7000);
   assert.match(pair.result.no, /^LV13-/);
+  // Family discount (4 seats = 15%) skips Love Zone: 2 sofas = 14,000 full price; 1 sofa + 4 Gold = 7,000 + 8,000 less 15% of the Gold
+  const two = await api('love2027', 'hold', ['L2-1', 'L2-2', 'L2-3', 'L2-4'], buyer(44));
+  assert.equal(two.ok, true, two.error);
+  assert.equal(two.result.amt, 14000);
+  const mix = await api('love2027', 'hold', ['L2-5', 'L2-6', 'G4-1', 'G4-2', 'G4-3', 'G4-4'], buyer(45));
+  assert.equal(mix.ok, true, mix.error);
+  assert.equal(mix.result.amt, 7000 + 8000 - 1200);
   const st = id => db.prepare('SELECT status FROM seats WHERE event_id=? AND id=?').bind('love2027', id).first();
   assert.equal((await st('L1-3')).status, 0);
   const tk = await api('love2027sat', 'checkin', 'nope', '0');

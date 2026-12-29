@@ -126,17 +126,20 @@ async function zones(env, e) {
   return { zones: out, early };
 }
 
+const NO_BULK_ZONES = new Set(['L']);
 function quote(e, Z, seatRows, code) {
   const base = seatRows.reduce((s, r) => s + Z[r.zone].price, 0);
+  // Family discount: counted and applied only on seats outside NO_BULK zones (Valentine Love Zone sofas, Nath 30 Dec 2026)
+  const bulkRows = seatRows.filter(r => !NO_BULK_ZONES.has(r.zone));
   let bp = 0;
-  for (const [n, p] of e.bulk) if (seatRows.length >= n) { bp = p; break; }
+  for (const [n, p] of e.bulk) if (bulkRows.length >= n) { bp = p; break; }
   let disc = 0, used = '';
   if (code) {
     const ok = r => !code.zones || code.zones.includes(r.zone);
     const elig = seatRows.filter(ok).reduce((s, r) => s + Z[r.zone].price, 0);
     disc = Math.round(elig * code.pct / 100); used = code.code;
   }
-  const bd = Math.round(base * bp / 100);
+  const bd = Math.round(bulkRows.reduce((s, r) => s + Z[r.zone].price, 0) * bp / 100);
   if (bd > disc) { disc = bd; used = ''; } // same rule as the page: Family discount unless the code is better
   return { base, disc, amt: base - disc, code: used };
 }
