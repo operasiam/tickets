@@ -49,6 +49,7 @@ async function visitor(o = {}) { // counter: 'ok' | 'down' | 'hang' ; booking: '
 }
 async function buy(s, p) {
   await p.click('.mbar button'); await p.waitForTimeout(400);
+  await p.click('#pr [data-z=B]'); await p.waitForSelector('#s1C5', { state: 'visible' });
   for (const id of ['1C5', '1C6']) await p.dispatchEvent('#s' + id, 'click');
   await p.click('#go');
   await p.fill('#fn', 'Test Buyer'); await p.fill('#fe', 'buyer@example.com'); await p.fill('#fe2', 'buyer@example.com'); await p.fill('#fp', '0812345678'); await p.check('#pc');
