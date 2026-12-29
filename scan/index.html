@@ -146,7 +146,7 @@ let demoNext='ok';const demoUsed={};
 async function call(fn,args){
  if(DEMO){await sleep(650);let k=demoNext;demoNext='ok';if(k==='ok'&&demoUsed[args[0]])k='used';demoUsed[args[0]]=1;if(k==='net')throw new Error('demo');if(k==='invalid'||args[0].startsWith('dead'))return{s:'invalid'};
   return{s:k==='used'?'used':'ok',seat:k==='ok2'?'Banyan II P7':'Banyan I C12',name:k==='ok2'?'คุณสมชาย ใจดี':'Emma Laurent',no:'NY27-0000',date:'09/01',time:k==='used'?'18:21':hm(new Date())}}
- const ac=new AbortController(),t=setTimeout(()=>ac.abort(),15000);
+ const ac=new AbortController(),t=setTimeout(()=>ac.abort(),6000);
  try{const r=await fetch(EVENTS[EVK].api+'?api='+fn+'&a='+encodeURIComponent(JSON.stringify(args))+'&_='+Date.now(),{credentials:'omit',cache:'no-store',signal:ac.signal});const j=await r.json();if(!j.ok)throw new Error(j.error);return j.result}finally{clearTimeout(t)}}
 
 /* Thai Kedmanee keyboard -> US keys, for scanners paired to a device whose keyboard is set to Thai */
@@ -191,8 +191,8 @@ function guestName(n){const T=/^(คุณ|นาย|นาง|นางสา�
  const l=w[w.length-1].replace(/^[เแโใไ]/,'');return pre+w[0]+' '+l[0].toUpperCase()+'.'}
 function seatParts(s){const m=String(s||'').trim().match(/^(.*?)[\s·]*([A-Z]{1,2})(\d+[A-Z]?)$/);return m?{room:m[1],row:m[2],seat:m[3]}:{room:'',row:'',seat:s||''}}
 function welcome(r){const n=staffPhone()?String(r.name||''):guestName(r.name),p=seatParts(r.seat);$('gname').textContent=n;$('gname').className=n.length>17?'long':'';
- $('grm').textContent=p.room;$('rmb').hidden=!p.room;$('grw').textContent=p.row;$('rwb').hidden=!p.row;$('gst').textContent=p.seat;beep('ok');mode('ok');later(staffPhone()?3500:6000)}
-function care(h,hen,th,en,why){$('c1').textContent=h;$('c0').textContent=hen;$('c2').innerHTML=esc(en)+'<br>'+esc(th);$('why').textContent=why;beep('care');mode('care');later(staffPhone()?6000:9000)}
+ $('grm').textContent=p.room;$('rmb').hidden=!p.room;$('grw').textContent=p.row;$('rwb').hidden=!p.row;$('gst').textContent=p.seat;beep('ok');mode('ok');later(1500)}
+function care(h,hen,th,en,why){$('c1').textContent=h;$('c0').textContent=hen;$('c2').innerHTML=esc(en)+'<br>'+esc(th);$('why').textContent=why;beep('care');mode('care');later(3000)}
 
 const LBL={ok:'ผ่าน',used:'ใช้แล้ว',bad:'ไม่ผ่าน',net:'เน็ตหลุด'};
 function addHist(s,x){HIST.unshift({t:hm(new Date()),s,x});HIST=HIST.slice(0,400);if(!DEMO)LS.set('ci_hist_'+EVK,JSON.stringify(HIST));renderHist()}
@@ -214,9 +214,9 @@ async function check(tk){let r=null;
  return r}
 function sameMoment(t,since){const m=String(t||'').match(/(\d{1,2}):(\d{2})/);if(!m||Date.now()-since>600000)return false;const d=new Date(since);let x=(+m[1]*60+ +m[2])-(d.getHours()*60+d.getMinutes());return x>=-1&&x<=2}
 async function pump(){if(running)return;running=true;
- while(Q.length){const tk=current=Q.shift();const w=shownAt+1800-Date.now();if(w>0)await sleep(w); /* let each guest see their own result */
+ while(Q.length){const tk=current=Q.shift();const w=shownAt+1500-Date.now();if(w>0)await sleep(w); /* let each guest see their own result */
   busy();const r=await check(tk);current='';
-  if(!r){CAM.seen={};CAM.pause=Date.now()+4000;care('กรุณาสแกนอีกครั้ง','Please scan again','ระบบเชื่อมต่อช้า ใช้บัตรใบเดิมได้เลย','Slow connection. Use the same ticket','อินเทอร์เน็ตมีปัญหา');addHist('net','สแกนใบเดิมอีกครั้ง')}
+  if(!r){CAM.seen={};CAM.pause=Date.now()+3000;care('กรุณาสแกนอีกครั้ง','Please scan again','ระบบเชื่อมต่อช้า ใช้บัตรใบเดิมได้เลย','Slow connection. Use the same ticket','อินเทอร์เน็ตมีปัญหา');addHist('net','สแกนใบเดิมอีกครั้ง')}
   else if(r.s==='pin'){PIN='';LS.del('ci_pin_'+EVK);Q.length=0;idle();openSetup('PIN ไม่ถูกต้อง');break}
   else if(r.s==='ok'){DONE[tk]=Date.now();delete UNSURE[tk];welcome(r);addHist('ok',r.seat+' · '+r.name+' · '+r.no)}
   else if(r.s==='used'){care('บัตรนี้เช็กอินไปแล้ว','Already checked in','กรุณาติดต่อทีมงานของเรา','Please see our team',r.seat+' · '+((r.date?r.date+' ':'')+(r.time||'')));addHist('used',r.seat+' · '+r.name+' · '+r.no+' · เข้าเมื่อ '+r.time)}
