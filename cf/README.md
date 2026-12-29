@@ -44,10 +44,19 @@ same rule as today. Fallback prices in the seed are drafts.
 Ticket email: sent through a small Apps Script mailer (`MAILER_URL`) so the current email template,
 tax-invoice PDF and Drive archive are reused. Not written yet; until then orders show `mail_status = pending`.
 
+## Step counter (New Year sales page)
+
+`/vienna/` posts anonymous step totals to `POST /c` (table `steps`): visit, stay (10 s), book, map, seat, form, hold, pay, paid,
+plus loadfail, holdfail, cancel, expired. The browser remembers what it already reported, so no visitor id, IP or contact
+detail is sent or stored. The dashboard page "Where buyers drop off" reads it through `/admin` (`api: funnel`).
+Open the page once with `?notrack=1` to leave a browser out (`?notrack=0` undoes it).
+Go live in this order: `migrations/2026-12-27-steps.sql` on D1, Worker, Dashboard.gs, then merge the pages.
+
 ## Test
 
 ```sh
 cd cf && npm install && npm test         # 12 tests on a local D1 (Miniflare), incl. 200 buyers on the same seats
+npm run test:steps                       # New Year page: a full purchase is counted, and works with the counter down
 node test/page-e2e.mjs                   # real Fidelio page -> local Worker -> mock payment -> tickets
 ```
 
@@ -59,3 +68,9 @@ node test/page-e2e.mjs                   # real Fidelio page -> local Worker -> 
 4. `npx wrangler deploy` (workers.dev, test mode, mock payments) and test with the real pages on a branch preview
 5. Beam playground: set `BEAM_MODE=playground`, check `BEAM_UNIT` with one link, add webhook URL in Beam Lighthouse
 6. Set `sale_open`, `test=0`, `BEAM_MODE=live`; set `API` in the pages; Workers Paid ($5/month) recommended before on-sale day
+
+## "Tell me when tickets go on sale" pages
+`/fidelio/notify/` and `/johnwilliams/notify/` are written by `cf/scripts/notify-pages.mjs` (`--dates` adds full date and hall, only after the hall contract is signed).
+They post to the Worker's `/n`; addresses are in the D1 table `signups`. List for a mailing: `/admin` with `{"api":"signups","event":"jw2027"}`; every mail must carry that row's link `https://<worker>/n/off?t=<token>`.
+Once an event is open for sale and `test` is 0, the page sends people to the sales page, so printed QR codes stay valid.
+Going live, in order: run `migrations/2026-12-30-signups.sql` on D1, deploy the Worker, merge to main.

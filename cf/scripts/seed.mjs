@@ -37,19 +37,24 @@ for (const e of EVENTS) {
     out.push(`INSERT OR IGNORE INTO seats (event_id,id,zone,status,tag) VALUES\n${vals.slice(i, i + 200).join(',\n')};`);
   console.log(e.id, rows.length, 'seats,', rows.filter(r => KEPT_ROWS.has(r[2])).length, 'kept for TCC');
 }
-// Valentine Gala: WEST SIDE STORY in Concert, Sun 14 Feb 2027 (event id love2027). Banyan Tree map of the New Year
-// concert; zones set by Nath 25 Dec 2026: A rows A-D (88), B rows E-J (102), C rows K-N + Banyan II (140).
-// love/index.html SEATS: [level,row,num,x,y,angle,zone]; id = level+row+num. Starts empty and closed.
-{
-  const ev = 'love2027';
+// Valentine Gala: WEST SIDE STORY in Concert, two shows (Nath, 30 Dec 2026): Sat 13 Feb (love2027sat, LV13) and
+// Sun 14 Feb (love2027, LV14), 19:00, Banyan I only, each with its own 224 seats. Layout from cf/scripts/love-layout.mjs:
+// Love Zone 12 sofas (24, sold as a pair, 7,000 per sofa = 3,500 a seat, no Early Bird), Gold 80, Rose 60, Pearl 60.
+// love/index.html SEATS: [zone,row,num,x,y,angle,zone]; id = zone+row+'-'+num. Both start empty and closed.
+const LOVE_ZONES = [['L', 'Love Zone', 3500, 3500], ['G', 'Gold', 2500, 2000], ['R', 'Rose', 1500, 1250], ['P', 'Pearl', 1200, 1000]];
+const LOVE_SHOWS = [['love2027sat', 'LV13', 'Saturday 13 February 2027 · 7:00 PM'], ['love2027', 'LV14', 'Sunday 14 February 2027 · 7:00 PM']];
+function loveSeatValues(ev) {
   const SEATS = JSON.parse(readFileSync('love/index.html', 'utf8').match(/const SEATS=(\[\[.*?\]\]);/)[1]);
-  out.push(`INSERT OR IGNORE INTO events (id,prefix,title,when_text,venue,site_url,max_seats,hold_min,bulk,price_src,test) VALUES (${[ev, 'LV27', 'Valentine Gala: WEST SIDE STORY in Concert', 'Sunday 14 February 2027 · 7:00 PM', 'Banyan Ballroom, 10th Floor, Banyan Tree Bangkok', 'https://tickets.maxproduction.co.th/love/'].map(q).join(',')},10,15,'[[8,20],[4,15]]',NULL,1);`);
+  return SEATS.map(([z, r, n, , , , p]) => `(${q(ev)},${q(z + r + '-' + n)},${q(String(p))},0,NULL)`);
+}
+for (const [ev, prefix, when] of LOVE_SHOWS) {
+  out.push(`INSERT OR IGNORE INTO events (id,prefix,title,when_text,venue,site_url,max_seats,hold_min,bulk,price_src,test) VALUES (${[ev, prefix, 'Valentine Gala: WEST SIDE STORY in Concert', when, 'Banyan Ballroom, 10th Floor, Banyan Tree Bangkok', 'https://tickets.maxproduction.co.th/love/'].map(q).join(',')},10,15,'[[8,20],[4,15]]',NULL,1);`);
   // Early Bird price with no end date yet (eb_until NULL): set the date before sales open
-  for (const [z, name, full, eb] of [['3', 'A', 2400, 2000], ['1', 'B', 1500, 1250], ['2', 'C', 900, 750]])
+  for (const [z, name, full, eb] of LOVE_ZONES)
     out.push(`INSERT OR IGNORE INTO zones (event_id,zone,name,full,eb) VALUES (${q(ev)},${q(z)},${q(name)},${full},${eb});`);
-  const vals = SEATS.map(([l, r, n, , , , z]) => `(${q(ev)},${q(l + r + n)},${q(String(z))},0,NULL)`);
+  const vals = loveSeatValues(ev);
   for (let i = 0; i < vals.length; i += 200)
     out.push(`INSERT OR IGNORE INTO seats (event_id,id,zone,status,tag) VALUES\n${vals.slice(i, i + 200).join(',\n')};`);
-  console.log(ev, SEATS.length, 'seats');
+  console.log(ev, vals.length, 'seats');
 }
 writeFileSync('cf/seed.sql', out.join('\n') + '\n');

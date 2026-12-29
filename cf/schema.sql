@@ -90,3 +90,27 @@ CREATE TABLE IF NOT EXISTS counters (name TEXT PRIMARY KEY, n INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS log (
   at INTEGER NOT NULL, event_id TEXT, who TEXT, what TEXT, detail TEXT
 );
+
+-- visitor + booking-step counter for the sales pages: totals only, nothing about a person
+CREATE TABLE IF NOT EXISTS steps (
+  event_id TEXT NOT NULL, day TEXT NOT NULL,   -- Bangkok day, 2026-12-27
+  src TEXT NOT NULL, dev TEXT NOT NULL,        -- ?src= tag ('' = direct) · m phone, d computer, a inside an app
+  step TEXT NOT NULL,
+  views INTEGER NOT NULL,                      -- every time
+  people INTEGER NOT NULL,                     -- browsers, first time that day
+  new_people INTEGER NOT NULL,                 -- browsers, first time ever
+  PRIMARY KEY (event_id, day, src, dev, step)
+) WITHOUT ROWID;
+
+-- "tell me when tickets go on sale" list (/fidelio/notify/, /johnwilliams/notify/): one row per email and event
+CREATE TABLE IF NOT EXISTS signups (
+  email TEXT NOT NULL,              -- lower case
+  event_id TEXT NOT NULL,
+  news INTEGER NOT NULL DEFAULT 0,  -- 1 = also ticked news of other concerts
+  src TEXT NOT NULL,                -- ?src= tag of the first visit that signed up ('' = direct)
+  created INTEGER NOT NULL,         -- ms epoch
+  token TEXT NOT NULL,              -- unsubscribe link /n/off?t=
+  off_at INTEGER,                   -- unsubscribed (ms epoch); never mail while set
+  PRIMARY KEY (email, event_id)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS signups_token ON signups(token);
