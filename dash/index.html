@@ -859,7 +859,7 @@ function drawMeta(){const nz=x=>x==null?'–':Math.round(x).toLocaleString('en-U
    'Numbers from Meta, '+(MA.at?'last updated '+dfmt(MA.at)+' '+tfmt(MA.at):'not updated yet')+' · '+(MA.auto?(MA.err?'Meta did not answer just now, showing the last saved numbers':'updates by itself every hour while someone uses this page'):'does not update by itself yet')+'.'}
 // ---- Where buyers drop off: visitor + booking-step totals counted by the sales page (Cloudflare table `steps`) ----
 let FN=null,FNK='',FNB=0,FR='today';
-const FSTEP=[['visit','Opened the page'],['book','Pressed “Book tickets”'],['map','Saw prices and seat map'],['seat','Chose a seat'],['form','Opened the details form'],['hold','Reserved, sent to payment'],['pay','Opened the Beam payment page'],['paid','Paid']];
+const FSTEP=[['visit','Opened the page'],['book','Pressed “Book tickets”'],['map','Saw the seat map'],['seat','Chose a seat'],['form','Opened the details form'],['hold','Reserved, sent to payment'],['pay','Opened the Beam payment page'],['paid','Paid']];
 const FPROB=[['loadfail','Prices or seat map did not load'],['holdfail','Could not reserve the seats'],['cancel','Cancelled the booking'],['expired','Payment time ran out']];
 async function funnelPage(){if(FN&&FNK===EVK)drawFunnel();else $('fbars').innerHTML='<div class="empty">Loading…</div>';if(FNB)return;FNB=1;const k=EVK;try{FN=await api('funnel',k);FNK=k;if(k===EVK)drawFunnel()}catch(e){if(!signinErr(e))$('fbars').innerHTML='<div class="empty">'+esc(errText(e.message))+'</div>'}finally{FNB=0}}
 function drawFunnel(){const R=[['today','Today'],['yest','Yesterday'],['all','All days']],T=FN.today,Y=new Date(Date.parse(T)-864e5).toISOString().slice(0,10);
@@ -875,7 +875,7 @@ function drawFunnel(){const R=[['today','Today'],['yest','Yesterday'],['all','Al
   const drop=N.map((x,i)=>i?Math.max(0,N[i-1]-x):0),big=Math.max(...drop);
   $('fbars').innerHTML=FSTEP.map((s,i)=>(i?'<div class="fdrop'+(big&&drop[i]===big?' big':'')+'"><span></span><span>'+(drop[i]?'▼ '+drop[i].toLocaleString()+' left here ('+pc(drop[i],N[i-1])+')'+(drop[i]===big?' · biggest drop':''):'')+'</span></div>':'')+
     '<div class="srcrow fst" title="'+esc(s[1])+': '+N[i]+' people, '+pc(N[i],v)+' of everyone who opened the page"><span>'+s[1]+'</span><div class="b" style="width:'+Math.min(100,N[i]/v*100)+'%"></div><span class="n"><b>'+N[i].toLocaleString()+'</b> · '+pc(N[i],v)+'</span></div>').join('');
-  const cs=[['visit','People'],['map','Saw prices'],['seat','Chose a seat'],['form','Form'],['hold','To payment'],['paid','Paid']],by={};dv.forEach(r=>{const k=srcName(r[1]),o=by[k]=by[k]||{};o[r[3]]=(o[r[3]]||0)+r[col]});
+  const cs=[['visit','People'],['map','Saw seat map'],['seat','Chose a seat'],['form','Form'],['hold','To payment'],['paid','Paid']],by={};dv.forEach(r=>{const k=srcName(r[1]),o=by[k]=by[k]||{};o[r[3]]=(o[r[3]]||0)+r[col]});
   $('fsrct').innerHTML='<tr><th>Source</th>'+cs.map(c=>'<th class="r">'+c[1]+'</th>').join('')+'<th class="r">Chose a seat %</th></tr>'+Object.entries(by).sort((a,b)=>(b[1].visit||0)-(a[1].visit||0)).map(([k,o])=>'<tr><td>'+esc(k)+'</td>'+cs.map(c=>'<td class="r">'+(o[c[0]]||0)+'</td>').join('')+'<td class="r">'+pc(o.seat||0,o.visit||0)+'</td></tr>').join('');
   $('fprob').innerHTML='<tr><th>What happened</th><th class="r">People</th><th class="r">Times</th></tr>'+FPROB.map(p=>'<tr><td>'+p[1]+'</td><td class="r">'+n(p[0])+'</td><td class="r">'+tot(rows,p[0],4)+'</td></tr>').join('')}
 $('fsrc').onchange=$('fdev').onchange=()=>{if(FN)drawFunnel()};
