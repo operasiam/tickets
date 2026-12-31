@@ -122,6 +122,8 @@ function doPost(e) {
       case 'data': r = data_(ev_(a[0]), user); break;
       case 'seats': r = seats_(ev_(a[0])); break;
       case 'funnel': ev_(a[0]); r = cf_({ cf: a[0] }, 'funnel'); break;   // visitor + booking-step totals, all events
+      case 'performers': r = performers_(user, ev_(a[0])); break;   // one free ticket per performer: names from /performers/
+      case 'performerSet': r = performerSet_(user, ev_(a[0]), a[1]); break;
       case 'metaAds': r = metaAds_(user, ev_(a[0])); break;   // Meta Ads record: owner only (Nath, Dec 30), read only
       case 'hold': r = admin_(user, ev_(a[0]), 'hold', a[1]); break;
       case 'vip': r = admin_(user, ev_(a[0]), 'vip', a[1]); break;
@@ -173,6 +175,31 @@ function cf_(ev, api, body) {
   var j = JSON.parse(res.getContentText() || '{}');
   if (!j.ok) throw new Error(j.error || ('Cloudflare ' + res.getResponseCode()));
   return j.result;
+}
+
+// ---------- performer tickets ----------
+// Names from the public form /performers/, kept in the Worker's database. Many are minors: people without the Admin role
+// see shortened names, and phone / e-mail only go to people with the Contacts right. Changes need the VIP & comps right.
+function performers_(user, ev) { return perfView_(user, cf_({ cf: ev.key }, 'performers')); }
+function perfView_(user, d) {
+  var admin = user.role === 'admin', contacts = user.can.indexOf('contacts') >= 0;
+  d.rows.forEach(function (r) {
+    if (!admin) { r.name = mask_(r.name); r.guest = mask_(r.guest); }
+    if (!contacts) { delete r.phone; delete r.email; }
+  });
+  return d;
+}
+function performerSet_(user, ev, p) {
+  noRecord_(ev);
+  need_(user, 'vip');
+  p = p || {};
+  var set = {};
+  if (typeof p.open === 'boolean') set.open = p.open;
+  if (p.cap != null) set.cap = Number(p.cap);
+  if (p.id != null) { set.id = Number(p.id); set.off = p.off === true; }
+  var d = cf_({ cf: ev.key }, 'performerSet', { set: set, who: user.email });
+  audit_(user.email, 'บัตรนักแสดง / Performer tickets', ev.key, set.id ? '#' + set.id : '', JSON.stringify(set));
+  return perfView_(user, d);
 }
 
 // ---------- sign-in ----------
