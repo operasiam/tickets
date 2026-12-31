@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Performer ticket · บัตรสำหรับนักแสดง</title>
+<meta property="og:title" content="Performer ticket · บัตรสำหรับนักแสดง"><meta property="og:description" content="From Vienna to Bangkok, 9 January 2027. Request your free performer ticket, one each · ลงชื่อขอบัตรฟรีสำหรับนักแสดง คนละ 1 ใบ"><meta property="og:image" content="https://tickets.maxproduction.co.th/og/vienna-hero.jpg"><meta property="og:url" content="https://tickets.maxproduction.co.th/performers/">
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500&family=Montserrat:wght@400;600;700&family=Prompt:wght@400;600&display=swap" rel="stylesheet">
+<style>:root{color-scheme:dark;--ink:#fff;--mute:#aeb9c8;--line:#4b5d74;--field:#0b1119;--acc:#8fc8f2;--on:#03121f}*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#000;color:var(--ink);font:17px/1.55 Montserrat,Prompt,sans-serif}main{max-width:560px;margin:auto;padding:0 20px 48px}
+.hero{height:230px;margin:0 -20px;background:linear-gradient(#0000 40%,#000),url(../og/vienna-hero.jpg) center 35%/cover}
+p{margin:0}h1{font:500 38px/1.08 'Bodoni 72','Bodoni Moda',Didot,serif;color:#5aa9e6;margin:-34px 0 8px;position:relative}h2{font-size:24px;line-height:1.3;margin:26px 0 2px}.th{color:var(--mute)}
+label{display:block;font-weight:600;margin:18px 0 6px}label span,.nt{font-weight:400;color:var(--mute)}
+input{width:100%;height:54px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:inherit;padding:0 14px}input[aria-invalid=true]{border-color:#ffb4a9}
+button{width:100%;min-height:56px;margin-top:24px;border:0;border-radius:10px;background:var(--acc);color:var(--on);font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.6;cursor:default}button.b2{background:none;border:1px solid var(--line);color:var(--ink)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}[tabindex="-1"]:focus{outline:0}.er{color:#ffb4a9;margin-top:6px}.nt{font-size:15px;margin-top:16px}
+@media(min-width:900px){.hero{height:300px;border-radius:0 0 16px 16px;margin:0}}</style></head><body><main><div class="hero"></div>
+<h1>From Vienna to Bangkok</h1><p>Saturday 9 January 2027, 7 pm<br>Banyan Tree Bangkok, 10th floor</p><p class="th">วันเสาร์ที่ 9 มกราคม 2570 เวลา 19:00 น.<br>โรงแรมบันยันทรี กรุงเทพ ชั้น 10</p>
+<form id="f" novalidate><h2>Request a free performer ticket</h2><p class="th">ลงชื่อขอบัตรฟรีสำหรับนักแสดงและนักดนตรี</p><p style="margin-top:6px">One ticket each <span class="th">· คนละ 1 ใบ</span></p>
+<label for="name">Your name <span>· ชื่อ-นามสกุลของนักแสดง</span></label><input id="name" maxlength="80" autocomplete="name" aria-describedby="e-name"><p class="er" id="e-name" role="alert" hidden></p>
+<label for="part">Instrument or group <span>· เครื่องดนตรีหรือกลุ่ม เช่น ไวโอลิน</span></label><input id="part" maxlength="60" autocomplete="off" aria-describedby="e-part"><p class="er" id="e-part" role="alert" hidden></p>
+<label for="guest">Who is the ticket for? <span>· ชื่อคนที่จะใช้บัตร (ถ้ายังไม่รู้ เว้นว่างได้ · leave blank if not sure)</span></label><input id="guest" maxlength="80" autocomplete="off">
+<label for="phone">Phone, yours or a parent’s <span>· เบอร์โทร ของตัวเองหรือผู้ปกครอง</span></label><input id="phone" type="tel" maxlength="30" autocomplete="tel" aria-describedby="e-phone"><p class="er" id="e-phone" role="alert" hidden></p>
+<label for="email">Email for the ticket, yours or a parent’s <span>· อีเมลสำหรับรับบัตร ของตัวเองหรือผู้ปกครอง</span></label><input id="email" type="email" maxlength="120" autocomplete="email" aria-describedby="e-email"><p class="er" id="e-email" role="alert" hidden></p>
+<button id="b">Request 1 ticket · ขอบัตร 1 ใบ</button><p class="er" id="e-all" role="alert" hidden></p>
+<p class="nt">This is a request, not the ticket yet. If we have a seat for you, we will email a ticket with a QR code around 8 January, one day before the show. We use these details only to arrange this ticket.<br>นี่คือการลงชื่อขอบัตร ยังไม่ใช่บัตรจริง ถ้ามีที่นั่งให้ เราจะส่งบัตรที่มี QR ทางอีเมล ประมาณวันที่ 8 มกราคม หนึ่งวันก่อนแสดง ข้อมูลนี้ใช้เพื่อจัดบัตรใบนี้เท่านั้น</p></form>
+<div id="ok" tabindex="-1" hidden><h2>You’re on the list</h2><p class="th">ลงชื่อเรียบร้อยแล้ว</p><p style="margin-top:14px" id="who"></p><p style="margin-top:14px">If we have a seat for you, your ticket with a QR code will come by email around 8 January, one day before the show.</p><p class="th">ถ้ามีที่นั่งให้ บัตรที่มี QR จะส่งทางอีเมล ประมาณวันที่ 8 มกราคม หนึ่งวันก่อนแสดง</p><button class="b2" id="more">Add another performer · ลงชื่อให้นักแสดงอีกคน</button></div>
+<div id="no" tabindex="-1" hidden><h2 id="nt"></h2><p class="th" id="nth"></p></div></main>
+<script>
+const API='https://operasiam-tickets.maxproduction-co-ltd.workers.dev/g',EV='nyc2027',$=i=>document.getElementById(i);
+const E={name:'Please enter your name · กรุณากรอกชื่อ',part:'Please enter your instrument or group · กรุณากรอกเครื่องดนตรีหรือกลุ่ม',phone:'Please check the phone number · กรุณาตรวจเบอร์โทรอีกครั้ง',email:'Please check your email address · กรุณาตรวจอีเมลอีกครั้ง'};
+const err=(k,m)=>{$('e-'+k).textContent=m||'';$('e-'+k).hidden=!m;if($(k))$(k).setAttribute('aria-invalid',!!m)};
+const stop=s=>{$('f').hidden=true;$('no').hidden=false;$('nt').textContent=s==='full'?'All performer tickets are taken':'This form is closed';$('nth').textContent=s==='full'?'บัตรสำหรับนักแสดงครบจำนวนแล้ว':'ปิดรับลงชื่อแล้ว'};
+fetch(API+'?e='+EV).then(r=>r.json()).then(j=>{if(j.ok&&j.state!=='open'&&$('ok').hidden)stop(j.state)}).catch(()=>{});
+$('f').onsubmit=async x=>{x.preventDefault();if($('b').disabled)return;
+const v={};for(const k of ['name','part','guest','phone','email'])v[k]=$(k).value.trim();
+const d=v.phone.replace(/\D/g,'').length,good={name:v.name.length>1,part:!!v.part,phone:/^[+\d\s().-]+$/.test(v.phone)&&d>8&&d<16,email:/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)};
+err('all');let first='';for(const k in good){err(k,good[k]?'':E[k]);if(!good[k]&&!first)first=k}if(first)return $(first).focus();
+$('b').disabled=true;const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);let j={};
+try{const r=await fetch(API,{method:'POST',signal:c.signal,body:JSON.stringify({e:EV,...v})});j=await r.json()}catch(_){}
+clearTimeout(t);$('b').disabled=false;
+if(j.error==='full'||j.error==='closed'){stop(j.error);return $('no').focus()}
+if(!j.ok){if(E[j.error]){err(j.error,E[j.error]);$(j.error).focus()}else err('all','Not saved. Please try again. · ยังไม่ได้บันทึก กรุณากดอีกครั้ง');return}
+$('who').textContent=v.name+(v.guest?' · for '+v.guest:'')+' · '+v.email;$('f').hidden=true;$('ok').hidden=false;scrollTo(0,0);$('ok').focus({preventScroll:true})};
+$('more').onclick=()=>{$('f').reset();$('ok').hidden=true;$('f').hidden=false;$('name').focus()};
+</script></body></html>

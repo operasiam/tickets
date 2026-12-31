@@ -35,6 +35,7 @@ export default {
       }
       if (url.pathname === '/c' && req.method === 'POST') return await count(env, req);
       if (url.pathname === '/n') return await signup(env, req, url);
+      if (url.pathname === '/g') return await performer(env, req, url);
       if (url.pathname === '/n/off') return await unsubscribe(env, req, url);
       if (url.pathname === '/beam/webhook' && req.method === 'POST') return await beamWebhook(env, req);
       // copies of the sales pages wired to this Worker, so the live site stays untouched while testing
@@ -95,6 +96,13 @@ async function funnel(env, ev) {
 // POST /n {e, email, other, news, s}. The answer is the same for a new and a known address, so nobody can look up who is listed.
 const NOTIFY = { fidelio2027: 'jw2027', jw2027: 'fidelio2027' };
 const tries = { min: 0, n: new Map() };
+// per address and minute, in memory only (never stored); high because a whole audience can share one hotel Wi-Fi address
+function flood(req) {
+  const min = Math.floor(now() / 60e3), ip = req.headers.get('cf-connecting-ip') || '';
+  if (tries.min !== min) { tries.min = min; tries.n.clear(); }
+  const n = (tries.n.get(ip) || 0) + 1; tries.n.set(ip, n);
+  return n > 120;
+}
 async function signup(env, req, url) {
   const h = { 'access-control-allow-origin': SITE, 'cache-control': 'no-store' };
   if (req.method === 'GET') {
@@ -104,11 +112,7 @@ async function signup(env, req, url) {
     return J({ ok: true, open: isOpen(e) && !e.test }, 200, h);
   }
   if (req.method !== 'POST' || req.headers.get('origin') !== SITE) return J({ ok: false }, 403, h);
-  // per address and minute, in memory only (never stored); high because a whole audience can share one hotel Wi-Fi address
-  const min = Math.floor(now() / 60e3), ip = req.headers.get('cf-connecting-ip') || '';
-  if (tries.min !== min) { tries.min = min; tries.n.clear(); }
-  const n = (tries.n.get(ip) || 0) + 1; tries.n.set(ip, n);
-  if (n > 120) return J({ ok: false, error: 'busy' }, 429, h);
+  if (flood(req)) return J({ ok: false, error: 'busy' }, 429, h);
   try {
     const raw = await req.text();
     let b = null;
@@ -146,6 +150,66 @@ async function signupList(env, ev) {
   const on = results.filter(r => !r.off_at), by = {};
   for (const r of on) by[r.src] = (by[r.src] || 0) + 1;
   return { total: on.length, off: results.length - on.length, by_src: by, rows: on.map(r => [r.email, r.news, r.src, r.created, r.token]) };
+}
+
+// ---------- one free ticket per performer ----------
+// A list of names only: it never holds or takes a seat. No sign-in, so nothing from the list is ever sent back to the page.
+// GET /g?e=<event> -> {state: open|closed|full} · POST /g {e, name, part, guest, phone, email}
+async function performer(env, req, url) {
+  const h = { 'access-control-allow-origin': SITE, 'cache-control': 'no-store' };
+  if (req.method === 'GET') {
+    const l = await performerState(env, String(url.searchParams.get('e') || ''));
+    return l ? J({ ok: true, state: !l.open ? 'closed' : l.n >= l.cap ? 'full' : 'open' }, 200, h) : J({ ok: false }, 404, h);
+  }
+  if (req.method !== 'POST' || req.headers.get('origin') !== SITE) return J({ ok: false }, 403, h);
+  if (flood(req)) return J({ ok: false, error: 'busy' }, 429, h);
+  try {
+    const raw = await req.text();
+    let b = null;
+    try { b = raw.length < 2000 ? JSON.parse(raw) : null; } catch {}
+    const l = b && await performerState(env, String(b.e || ''));
+    if (!l) return J({ ok: false, error: 'bad request' }, 400, h);
+    const f = (v, n) => typeof v === 'string' ? clean(v, n).replace(/\s+/g, ' ') : '';
+    const name = f(b.name, 80), part = f(b.part, 60), guest = f(b.guest, 80), phone = f(b.phone, 30), email = f(b.email, 120).toLowerCase();
+    if (name.length < 2) return J({ ok: false, error: 'name' }, 400, h);
+    if (!part) return J({ ok: false, error: 'part' }, 400, h);
+    const digits = phone.replace(/\D/g, '').length;
+    if (!/^[+\d\s().-]+$/.test(phone) || digits < 9 || digits > 15) return J({ ok: false, error: 'phone' }, 400, h);
+    if (!EMAIL.test(email) || /["(),;:\\]/.test(email)) return J({ ok: false, error: 'email' }, 400, h);
+    const key = name.toLowerCase() + '|' + email;
+    // one statement, so two people can't both take the last place
+    const got = await env.DB.prepare(`INSERT INTO performer_tickets (event_id,key,name,part,guest,phone,email,created)
+      SELECT ?1,?2,?3,?4,?5,?6,?7,?8 WHERE EXISTS (SELECT 1 FROM performer_lists WHERE event_id=?1 AND open=1)
+        AND (EXISTS (SELECT 1 FROM performer_tickets WHERE event_id=?1 AND key=?2 AND off_at IS NULL)
+          OR (SELECT COUNT(*) FROM performer_tickets WHERE event_id=?1 AND off_at IS NULL) < (SELECT cap FROM performer_lists WHERE event_id=?1))
+      ON CONFLICT(event_id,key) DO UPDATE SET part=excluded.part, guest=excluded.guest, phone=excluded.phone, off_at=NULL,
+        created=CASE WHEN off_at IS NULL THEN created ELSE excluded.created END RETURNING id`)
+      .bind(b.e, key, name, part, guest, phone, email, now()).first();
+    return got ? J({ ok: true }, 200, h) : J({ ok: false, error: (await performerState(env, b.e)).open ? 'full' : 'closed' }, 200, h);
+  } catch (x) {
+    console.error('performer failed', String(x));
+    return J({ ok: false, error: 'system' }, 500, h);
+  }
+}
+const performerState = (env, ev) => env.DB.prepare(
+  'SELECT open, cap, (SELECT COUNT(*) FROM performer_tickets p WHERE p.event_id=l.event_id AND off_at IS NULL) n FROM performer_lists l WHERE event_id=?').bind(ev).first();
+async function performerList(env, ev) {
+  const l = await performerState(env, ev);
+  if (!l) fail('no performer list for this event');
+  const { results } = await env.DB.prepare('SELECT id,created,name,part,guest,phone,email,off_at FROM performer_tickets WHERE event_id=? ORDER BY created, id').bind(ev).all();
+  return { open: !!l.open, cap: l.cap, rows: results.map(r => ({ id: r.id, t: new Date(r.created).toISOString(), name: r.name, part: r.part, guest: r.guest, phone: r.phone, email: r.email, off: !!r.off_at })) };
+}
+// staff: {open} · {cap} · {id, off}
+async function performerSet(env, ev, b) {
+  const p = b.set || {}, who = clean(b.who, 80) || 'dashboard';
+  if (typeof p.open === 'boolean') await env.DB.prepare('UPDATE performer_lists SET open=? WHERE event_id=?').bind(p.open ? 1 : 0, ev).run();
+  if (p.cap != null) {
+    if (!Number.isInteger(p.cap) || p.cap < 0 || p.cap > 500) fail('Enter a number from 0 to 500');
+    await env.DB.prepare('UPDATE performer_lists SET cap=? WHERE event_id=?').bind(p.cap, ev).run();
+  }
+  if (p.id != null) await env.DB.prepare('UPDATE performer_tickets SET off_at=? WHERE event_id=? AND id=?').bind(p.off ? now() : null, ev, Number(p.id)).run();
+  await log(env, ev, who, 'performers', JSON.stringify({ open: p.open, cap: p.cap, id: p.id, off: p.off }));
+  return await performerList(env, ev);
 }
 
 // ---------- event + prices ----------
@@ -495,6 +559,8 @@ async function admin(env, req) {
   const b = await req.json().catch(() => ({}));
   if (b.api === 'funnel') return await funnel(env, clean(b.event, 30));
   if (b.api === 'signups') return await signupList(env, clean(b.event, 30));
+  if (b.api === 'performers') return await performerList(env, clean(b.event, 30));
+  if (b.api === 'performerSet') return await performerSet(env, clean(b.event, 30), b);
   const e = await event(env, clean(b.event, 30));
   // dashboard reads (data, seats) are cached 30 s per event so open dashboard tabs don't re-read every seat row
   // each minute (D1 free plan: 5M rows read per day); staff writes below clear the cache at once
