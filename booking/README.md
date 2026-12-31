@@ -20,3 +20,5 @@ Test: `node booking/test/door.test.js`
 
 Closing an event's sales: `const SALES_CLOSED = true;` in Code.gs (checked first in `hold`, returned as `ended` by `getConfig`, and checked in `doorSale_`),
 then deploy a new version. Orders already waiting for payment can still be paid. Also set `ENDED` in the sales page and add the event to `CLOSED` in `dash/index.html`.
+
+Full tax invoices (e-Tax by Time Stamp): see `etax/README.md`.
