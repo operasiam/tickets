@@ -31,6 +31,8 @@ https://docs.google.com/spreadsheets/d/1pZTGaItxxtV0FFym3Nn6DvQ2sAQBUCz0q1Us2zVw
 (copy of the Fidelio sheet; Seats tab zones set to the John Williams map).
 
 ## To open sales (needs Nath)
+**Out of date since 23 Dec 2026:** this event books on the Cloudflare Worker (`cf/`), not on a copy of the Vienna script, and is already on the dashboard.
+Follow `docs/events.md` and `docs/deploy.md`. The steps below are kept for history.
 1. Copy the Vienna booking Apps Script onto the sheet, set zone prices, deploy, put the `/exec` URL in `const API=''`.
 2. Paste `dash/apps-script/Dashboard.gs` into the "Opera Siam Dashboard" Apps Script and deploy a new version
    (adds `jw2027`), so the dashboard can read the sheet.

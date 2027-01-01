@@ -35,7 +35,7 @@ export default {
       }
       if (url.pathname === '/c' && req.method === 'POST') return await count(env, req);
       if (url.pathname === '/n') return await signup(env, req, url);
-      if (url.pathname === '/g') return await performer(env, req, url);
+      if (url.pathname === '/g') return await performer(env, req, url, ctx);
       if (url.pathname === '/n/off') return await unsubscribe(env, req, url);
       if (url.pathname === '/beam/webhook' && req.method === 'POST') return await beamWebhook(env, req);
       // copies of the sales pages wired to this Worker, so the live site stays untouched while testing
@@ -153,13 +153,19 @@ async function signupList(env, ev) {
 }
 
 // ---------- one free ticket per performer ----------
+const BOOKING = 'https://script.google.com/macros/s/AKfycbyDCotw8U-EZMCVla-GBZYyolYVSFY1vJu5Vk-IiRU1EJaCCA06buwAwy9vWaG_w6Eo/exec'; // NYC2027 booking script (booking/Performer.gs)
 // A list of names only: it never holds or takes a seat. No sign-in, so nothing from the list is ever sent back to the page.
-// GET /g?e=<event> -> {state: open|closed|full} · POST /g {e, name, part, guest, phone, email}
-async function performer(env, req, url) {
+// GET /g?e=<event> -> {state: open|closed|full}; with &since=<ms> also {n, cap, fresh, last}: numbers only, for the LINE alert · POST /g {e, name, part, guest, phone, email}
+async function performer(env, req, url, ctx) {
   const h = { 'access-control-allow-origin': SITE, 'cache-control': 'no-store' };
   if (req.method === 'GET') {
     const l = await performerState(env, String(url.searchParams.get('e') || ''));
-    return l ? J({ ok: true, state: !l.open ? 'closed' : l.n >= l.cap ? 'full' : 'open' }, 200, h) : J({ ok: false }, 404, h);
+    if (!l) return J({ ok: false }, 404, h);
+    const out = { ok: true, state: !l.open ? 'closed' : l.n >= l.cap ? 'full' : 'open' };
+    if (url.searchParams.has('since')) Object.assign(out, { n: l.n, cap: l.cap }, await env.DB.prepare(
+      'SELECT COUNT(*) fresh, COALESCE(MAX(created),0) last FROM performer_tickets WHERE event_id=? AND off_at IS NULL AND created>?')
+      .bind(url.searchParams.get('e'), Number(url.searchParams.get('since')) || 0).first());
+    return J(out, 200, h);
   }
   if (req.method !== 'POST' || req.headers.get('origin') !== SITE) return J({ ok: false }, 403, h);
   if (flood(req)) return J({ ok: false, error: 'busy' }, 429, h);
@@ -177,14 +183,17 @@ async function performer(env, req, url) {
     if (!/^[+\d\s().-]+$/.test(phone) || digits < 9 || digits > 15) return J({ ok: false, error: 'phone' }, 400, h);
     if (!EMAIL.test(email) || /["(),;:\\]/.test(email)) return J({ ok: false, error: 'email' }, 400, h);
     const key = name.toLowerCase() + '|' + email;
+    const t = now();
     // one statement, so two people can't both take the last place
     const got = await env.DB.prepare(`INSERT INTO performer_tickets (event_id,key,name,part,guest,phone,email,created)
       SELECT ?1,?2,?3,?4,?5,?6,?7,?8 WHERE EXISTS (SELECT 1 FROM performer_lists WHERE event_id=?1 AND open=1)
         AND (EXISTS (SELECT 1 FROM performer_tickets WHERE event_id=?1 AND key=?2 AND off_at IS NULL)
           OR (SELECT COUNT(*) FROM performer_tickets WHERE event_id=?1 AND off_at IS NULL) < (SELECT cap FROM performer_lists WHERE event_id=?1))
       ON CONFLICT(event_id,key) DO UPDATE SET part=excluded.part, guest=excluded.guest, phone=excluded.phone, off_at=NULL,
-        created=CASE WHEN off_at IS NULL THEN created ELSE excluded.created END RETURNING id`)
-      .bind(b.e, key, name, part, guest, phone, email, now()).first();
+        created=CASE WHEN off_at IS NULL THEN created ELSE excluded.created END RETURNING created`)
+      .bind(b.e, key, name, part, guest, phone, email, t).first();
+    // a new name (not a second press): tell the booking script, which asks for the numbers and sends the LINE alert. Nothing personal goes along
+    if (got && got.created === t) ctx.waitUntil(fetch(BOOKING, { method: 'POST', body: '{"perf":"new"}', redirect: 'manual' }).catch(x => console.error('alert failed', String(x))));
     return got ? J({ ok: true }, 200, h) : J({ ok: false, error: (await performerState(env, b.e)).open ? 'full' : 'closed' }, 200, h);
   } catch (x) {
     console.error('performer failed', String(x));
@@ -633,6 +642,27 @@ async function adminWrite(env, e, b) {
       await env.DB.batch(ids.map(id => env.DB.prepare('UPDATE seats SET status=0, tag=NULL WHERE event_id=? AND id=? AND status=3').bind(e.id, id)));
       await log(env, e.id, b.who || 'dashboard', 'release', ids.join(' '));
       return { seats: ids };
+    }
+    case 'guestTickets': { // QR tickets of a guest the dashboard gave held seats to: one per seat, order = the VIP id
+      const no = clean(b.order, 20), list = x => (x || []).map(s => clean(s, 8)).slice(0, 60), make = list(b.make), off = list(b.off);
+      if (!no) fail('no order');
+      const inList = l => l.map(() => '?').join(',');
+      if (off.length) {
+        const { results: inn } = await env.DB.prepare(`SELECT seat FROM tickets WHERE event_id=? AND order_no=? AND status='ok' AND checked_at IS NOT NULL AND seat IN (${inList(off)})`).bind(e.id, no, ...off).all();
+        if (inn.length) fail('Already checked in at the door: ' + inn.map(r => label(r.seat)).join(', '));
+        await env.DB.prepare(`UPDATE tickets SET status='void' WHERE event_id=? AND order_no=? AND status='ok' AND seat IN (${inList(off)})`).bind(e.id, no, ...off).run();
+      }
+      if (make.length) {
+        const { results: held } = await env.DB.prepare(`SELECT id FROM seats WHERE event_id=? AND status=3 AND id IN (${inList(make)})`).bind(e.id, ...make).all();
+        if (held.length !== new Set(make).size) fail('These seats are not held any more');
+        const other = await env.DB.prepare(`SELECT seat, order_no FROM tickets WHERE event_id=? AND order_no<>? AND status='ok' AND seat IN (${inList(make)})`).bind(e.id, no, ...make).first();
+        if (other) fail(`${label(other.seat)} already has a ticket (${other.order_no})`);
+        await env.DB.batch(make.map(s => env.DB.prepare('INSERT OR IGNORE INTO tickets (token,event_id,order_no,seat,name) VALUES (?,?,?,?,?)').bind(hex(12), e.id, no, s, clean(b.name, 120))));
+      }
+      if (b.name) await env.DB.prepare("UPDATE tickets SET name=? WHERE event_id=? AND order_no=? AND status='ok'").bind(clean(b.name, 120), e.id, no).run();
+      await log(env, e.id, b.who || 'dashboard', 'guestTickets', `${no} +${make.join(' ')} -${off.join(' ')}`);
+      const { results } = await env.DB.prepare("SELECT token,seat FROM tickets WHERE event_id=? AND order_no=? AND status='ok'").bind(e.id, no).all();
+      return results.filter(r => make.includes(r.seat)).map(r => ({ seat: r.seat, qr: ticketUrl(env, r.token) }));
     }
     case 'setEvent': { // open/close sales, test flag
       const f = b.set || {};
