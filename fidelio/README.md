@@ -29,6 +29,8 @@ AA, AB, Level 2 VIP/AC right side. Seat id = level + row + seat, e.g. `1A13`, `2
 `seats.csv` lists every seat with its zone, ready to paste into the event sheet's Seats tab.
 
 ## To open sales (later)
+**Out of date since 23 Dec 2026:** this event books on the Cloudflare Worker (`cf/`), not on a copy of the Vienna script, and is already on the dashboard.
+Follow `docs/events.md` and `docs/deploy.md`. The steps below are kept for history.
 1. Sheet created: https://docs.google.com/spreadsheets/d/1_0WIpckN-pQesCuOxTfCfrFR0kPmraOqF13wygbV9Dw
    (Seats tab filled: id, level, row, seat, status, order, price zone). Copy the Vienna booking Apps Script
    onto it and set zone prices in the script.

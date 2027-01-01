@@ -1,4 +1,4 @@
-# Opera Siam tickets Worker. Nothing here is deployed yet.
+# Opera Siam tickets Worker. Deployed since 23 Dec 2026.
 # Deploying needs Nath's yes. account_id is set from the CLOUDFLARE_ACCOUNT_ID env var, not stored here.
 name = "operasiam-tickets"
 main = "src/index.js"

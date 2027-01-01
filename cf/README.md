@@ -1,10 +1,11 @@
-# Opera Siam tickets on Cloudflare (March 2027 shows)
+# Opera Siam tickets on Cloudflare (every event after New Year 2027)
 
 Booking backend for **Fidelio** (Thu 4 Mar 2027) and **Infinite Worlds: The Music of John Williams** (Sun 21 Mar 2027),
 Main Hall, Thailand Cultural Centre, 1,612 seats each. One Cloudflare Worker + one D1 database replaces the
 per-event Google Apps Script + Sheet. NY 2027 and Carols stay on Apps Script.
 
-**Status: built and tested locally only. Nothing is deployed, no DNS change, no paid plan.**
+**Status (1 Jan 2027): deployed on workers.dev since 23 Dec 2026, now also with the Valentine Gala (two shows). All its events are closed for sale.
+No Beam keys are set, so paid orders are refused; the ticket e-mail is not live. How to deploy and check: `docs/deploy.md`.**
 
 ## What it does
 
@@ -42,7 +43,7 @@ Prices: read from the dashboard "Ticket prices" page (`pubPrices`) until the fir
 same rule as today. Fallback prices in the seed are drafts.
 
 Ticket email: sent through a small Apps Script mailer (`MAILER_URL`) so the current email template,
-tax-invoice PDF and Drive archive are reused. Not written yet; until then orders show `mail_status = pending`.
+tax-invoice PDF and Drive archive are reused. Written in pull request 76, not live; until then orders show `mail_status = pending`.
 
 ## Step counter (New Year sales page)
 
@@ -61,6 +62,8 @@ node test/page-e2e.mjs                   # real Fidelio page -> local Worker -> 
 ```
 
 ## Going live (each step needs Nath's yes)
+
+Steps 1, 2 and 4 are done. Still open: Beam keys, the mailer, and opening each event.
 
 1. `npx wrangler d1 create operasiam-tickets`, put the id in `wrangler.toml`
 2. `npx wrangler d1 execute operasiam-tickets --remote --file schema.sql` then `--file seed.sql`
