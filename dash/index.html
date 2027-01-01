@@ -1102,7 +1102,7 @@ async function act(op,p){if(busy)return;if(op==='vip'&&!String(p.guest).trim()){
   try{const r=await api(op,EVK,p)||{};const ok=r.seats||p.seats||[],bad=r.failed||[];
     admMsg='Saved '+ok.length+': '+rng(ok)+(bad.length?' · NOT saved, a customer took them first: '+rng(bad):'');admErr=!!bad.length;SEL.clear();busy=false;await load()}
   catch(e){busy=false;admMsg=errText(e.message);admErr=true;await load()}}
-$('vcan').onclick=()=>$('vdlg').close('');
+$('vcan').onclick=()=>$('vdlg').close('');$('vform').addEventListener('input',()=>{$('verr').hidden=true});
 function vform(v){$('vg').value=v.group;$('vn').value=v.guest;$('vs').value=v.st;$('vp').value=v.price||'';$('vno').value=v.note;$('verr').hidden=true}
 const vfields=()=>({group:$('vg').value,guest:$('vn').value,st:$('vs').value,price:Number($('vp').value)||0,note:$('vno').value});
 function editVip(id){const v=D.vip.find(x=>x.id===id);if(!v)return;$('vdt').textContent='Edit '+(v.guest||id);$('vgive').hidden=$('vtot').hidden=true;$('vp').oninput=null;$('vok').onclick=null;vform(v);
