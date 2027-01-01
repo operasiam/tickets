@@ -29,6 +29,6 @@ then deploy a new version. Orders already waiting for payment can still be paid.
 
 The ticket is a normal Tickets row, order `PERF-<id on the list>`; column G = when the e-mail went out. Extra chairs are row X (`2X1`), not in the Seats tab.
 
-LINE alert: each new name on /performers/ makes the Worker post `{perf:'new'}` here; `perfNew_` then sends the numbers (no names) to `LINE_OWNER`.
+LINE alert: each new name on /performers/ makes the Worker post `{perf:'new'}` here; `perfNew_` then sends the numbers (no names) to everyone who gets the sales alerts (`LINE_TO`).
 
 Test: `node booking/test/performer.test.js`

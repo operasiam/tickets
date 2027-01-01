@@ -3,7 +3,7 @@
  * The dashboard page "Performer tickets" gives each person on the list a seat, then this file makes the ticket
  * (a normal Tickets row, so it scans at the door) and e-mails the QR.
  *
- * New names on the public form: the Worker posts {perf: 'new'} and perfNew_ sends Nath a LINE alert (numbers only, no names).
+ * New names on the public form: the Worker posts {perf: 'new'} and perfNew_ sends the LINE alert (numbers only, no names).
  *
  * Post: {perf: 'send' | 'cancel' | 'test', token, a}. The token is the dashboard sign-in, checked with the dashboard itself.
  * A person's order number is PERF-<id>. They never get two valid tickets: sending again mails the same QR.
@@ -59,12 +59,11 @@ function perfAuth_(token) {
 
 /**
  * LINE alert for names added since the last alert (Script Property PERF_SEEN = time of the newest name already told).
- * Goes to LINE_OWNER (Nath) only: the free LINE plan has 300 messages a month and sales alerts need them.
+ * Goes to everyone who gets the sales alerts (Nath's choice). The free LINE plan has 300 messages a month, each recipient counted.
  * The first run tells about everyone already on the list. If LINE fails, the next run includes these names again.
  */
 function perfNew_() {
-  const props = PropertiesService.getScriptProperties(), owner = props.getProperty('LINE_OWNER');
-  if (!owner) return 'no LINE_OWNER';
+  const props = PropertiesService.getScriptProperties();
   for (let i = 0; i < 4; i++) {
     const seen = props.getProperty('PERF_SEEN') || '0';
     const d = JSON.parse(UrlFetchApp.fetch(PERF.LIST + seen, { muteHttpExceptions: true }).getContentText());
@@ -78,7 +77,7 @@ function perfNew_() {
     } finally { lock.releaseLock(); }
     if (!mine) continue;
     let err;
-    try { err = linePush_(perfAlertText_(d), owner); } catch (e) { err = String(e); }
+    try { err = linePush_(perfAlertText_(d)); } catch (e) { err = String(e); }
     if (err) { console.error(err); if (props.getProperty('PERF_SEEN') === String(d.last)) props.setProperty('PERF_SEEN', seen); }
     return err || 'sent ' + d.fresh;
   }
