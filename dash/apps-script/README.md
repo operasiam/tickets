@@ -7,7 +7,10 @@ It never calls Beam, never sends e-mail, never touches customer holds or payment
 
 Held seats wait on the Overview page, one per row. Edit (`assign`) gives one or more seats of a hold to a named guest: a row in
 `VIP & บัตรเชิญ`, which the Orders page shows as an order. The seat stays `กันไว้` in the Seats tab the whole time.
+Its QR tickets (one per seat, order = the VIP id) are made at once in the Tickets tab, or by the Worker's `guestTickets` for Cloudflare events.
+Releasing a seat kills its QR. Nothing is e-mailed: staff open the picture from the Orders page.
 Test: `node dash/test/assign.test.js`
+(`QRJS=path/to/qrcode.min.js` also draws the ticket)
 
 Setup (as nath@operasiam.com):
 1. New Apps Script project "Opera Siam Dashboard", paste `Dashboard.gs`.

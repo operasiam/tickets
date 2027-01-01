@@ -133,6 +133,7 @@ function doPost(e) {
       case 'vip': r = admin_(user, ev_(a[0]), 'vip', a[1]); break;
       case 'release': r = admin_(user, ev_(a[0]), 'release', a[1]); break;
       case 'assign': r = assign_(user, ev_(a[0]), a[1]); break;   // held seats → a named guest
+      case 'guestTickets': r = guestTickets_(user, ev_(a[0]), a[1]); break;   // the QR tickets of one guest's order
       case 'vipUpdate': r = admin_(user, ev_(a[0]), 'vipUpdate', a[1]); break;
       default: throw new Error('unknown api');
     }
@@ -607,6 +608,7 @@ function cfAdmin_(user, ev, op, p) {
       return { tag: tag, seats: r.seats, failed: r.failed };
     }
     if (op === 'release') {
+      tixVoidFor_(ev, ss, seats, user.email);
       cf_(ev, 'release', { seats: seats, who: user.email });
       vipRows_(ss).forEach(function (v) {
         if (v.o.st === 'ยกเลิก') return;
@@ -662,6 +664,70 @@ function vipNext_(ss, ev) {
 
 // as text: a lone seat like 1E12 would otherwise be stored as the number 1e+12
 function seatCell_(ids) { return "'" + ids.join(', '); }
+
+// ---------- QR tickets of guests (VIP tab orders) ----------
+// A normal ticket, one per seat, order = the VIP id: a row in the booking sheet's Tickets tab, or in the Worker's database.
+// It scans at the door like a bought one. Nothing is e-mailed: staff open it from the Orders page.
+function tixOn_(ev) { return !!(ev.booking || ev.cf); }
+function tixRows_(ss) {
+  var sh = ss.getSheetByName('Tickets'), n = sh.getLastRow();
+  return n < 2 ? [] : sh.getRange(2, 1, n - 1, 6).getValues().map(function (r, i) {
+    return { row: i + 2, token: String(r[0]), order: String(r[1]), seat: String(r[2]), name: String(r[3]), inn: r[4], ok: String(r[5]) === 'ใช้ได้' };
+  }).filter(function (t) { return t.token && t.ok; });
+}
+/** Makes what is missing and returns all: [{seat, qr}]. Calling it again never makes a second ticket for a seat. */
+function tixMake_(ev, ss, id, seats, name, who) {
+  if (!tixOn_(ev)) return [];
+  if (ev.cf) return cf_(ev, 'guestTickets', { order: id, make: seats, name: name, who: who });
+  var sh = ss.getSheetByName('Tickets'), have = {};
+  var look = function () {
+    have = {};
+    tixRows_(ss).forEach(function (t) {
+      if (seats.indexOf(t.seat) < 0) return;
+      if (t.order !== id) throw new Error(t.seat.slice(1) + ' already has a ticket (' + t.order + ')');
+      have[t.seat] = t.token;
+    });
+    return seats.filter(function (s) { return !have[s]; });
+  };
+  // the booking project adds rows here too, with its own lock: look again after writing, and add once more if a row got lost
+  for (var i = 0, miss = look(); miss.length; i++, miss = look()) {
+    if (i === 3) throw new Error('Could not save the ticket. Please try again');
+    miss.forEach(function (s) { sh.appendRow([token_(), id, "'" + s, name, '', 'ใช้ได้']); });
+    SpreadsheetApp.flush();
+  }
+  return seats.map(function (s) { return { seat: s, qr: ev.booking + '?t=' + have[s] }; });
+}
+// 24 hex characters; starts with a letter, so the sheet never reads it as a number
+function token_() { return 'abcdef'.charAt(Math.floor(Math.random() * 6)) + Utilities.getUuid().replace(/-/g, '').slice(9, 32); }
+/** The QR codes of these seats stop working. Called before the seats go back on sale; refuses a guest who is already inside. */
+function tixVoid_(ev, ss, id, seats, who) {
+  if (!tixOn_(ev)) return;
+  if (ev.cf) return cf_(ev, 'guestTickets', { order: id, off: seats, who: who });
+  var t = tixRows_(ss).filter(function (x) { return x.order === id && seats.indexOf(x.seat) >= 0; });
+  var inn = t.filter(function (x) { return x.inn; });
+  if (inn.length) throw new Error('Already checked in at the door: ' + inn.map(function (x) { return x.seat.slice(1); }).join(', '));
+  t.forEach(function (x) { ss.getSheetByName('Tickets').getRange(x.row, 6).setValue('ยกเลิก'); });
+}
+function tixVoidFor_(ev, ss, seats, who) {
+  vipRows_(ss).forEach(function (v) {
+    var gone = v.o.st === 'ยกเลิก' ? [] : v.o.seats.filter(function (s) { return seats.indexOf(s) >= 0; });
+    if (gone.length) tixVoid_(ev, ss, v.o.id, gone, who);
+  });
+}
+/** p: {id}. The QR is a way in, so only people with the VIP & comps right get it. */
+function guestTickets_(user, ev, p) {
+  noRecord_(ev);
+  need_(user, 'vip');
+  if (!tixOn_(ev)) throw new Error('No QR tickets for this event');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var ss = SpreadsheetApp.openById(ev.sheet);
+    var v = vipRows_(ss).filter(function (x) { return x.o.id === String(p && p.id) && x.o.st !== 'ยกเลิก'; })[0];
+    if (!v || !v.o.seats.length) throw new Error('This order was cancelled');
+    return tixMake_(ev, ss, v.o.id, v.o.seats, v.o.guest, user.email);
+  } finally { lock.releaseLock(); }
+}
 
 function logSheet_(ss) {
   var sh = ss.getSheetByName(LOG_TAB);
@@ -984,6 +1050,10 @@ function admin_(user, ev, op, p) {
         price, price * vr.o.seats.length, st, note, vr.o.by, now]]);
       logRow_(logSh, ev.key, [now, user.email, 'แก้ VIP / Edit VIP', vr.o.seats.join(', '),
         vr.o.id + ' · ' + guest + ' · ' + st + (price ? ' · ฿' + price : '')]);
+      if (guest !== vr.o.guest) try { // the name the door staff see after a scan
+        if (ev.cf) cf_(ev, 'guestTickets', { order: vr.o.id, name: guest, who: user.email });
+        else if (ev.booking) tixRows_(ss).forEach(function (t) { if (t.order === vr.o.id) ss.getSheetByName('Tickets').getRange(t.row, 4).setValue(guest); });
+      } catch (e) { console.warn('ticket name ' + vr.o.id + ': ' + e); }
       return { id: vr.o.id };
     }
 
@@ -1031,6 +1101,7 @@ function admin_(user, ev, op, p) {
       if (bad.length) throw new Error('notheld:' + bad.join(','));
       var perf = seats.filter(function (s) { return /^PERF-/.test(String(vals[idx[s]][5])); });
       if (perf.length) throw new Error(perf.join(', ') + ' has a performer ticket. Cancel it on the Performer tickets page');
+      tixVoidFor_(ev, ss, seats, user.email);
       seats.forEach(function (s) {
         seatSh.getRange(idx[s] + 2, 5, 1, 2).setValues([[ST.AV, '']]);
       });
@@ -1062,7 +1133,7 @@ function admin_(user, ev, op, p) {
 
 /**
  * Held seats → one named guest (Edit on the dashboard's guest list), all of them or none. They never go back on sale in between.
- * The VIP tab row is the guest's order: the Orders page shows it under this number. p: {seats, guest, group, st, price, note}
+ * The VIP tab row is the guest's order: the Orders page shows it under this number. Its QR tickets are made at once. p: {seats, guest, group, st, price, note}
  */
 function assign_(user, ev, p) {
   noRecord_(ev);
@@ -1100,7 +1171,10 @@ function assign_(user, ev, p) {
     SpreadsheetApp.flush();
     logRow_(logSh, ev.key, [now, user.email, 'ให้ที่นั่งที่กันไว้ / Give held seat', seats.join(', '),
       id + ' · ' + guest + ' · ' + p.st + (price ? ' · ฿' + price : '') + (was.length ? ' · was: ' + was.join(' / ') : '')]);
-    return { id: id, seats: seats };
+    // the guest is saved either way: a ticket that could not be made now is made when staff open it
+    var tickets = 0, tixError = '';
+    try { tickets = tixMake_(ev, ss, id, seats, guest, user.email).length; } catch (e) { tixError = String(e.message || e); }
+    return { id: id, seats: seats, tickets: tickets, tixError: tixError };
   } finally {
     lock.releaseLock();
   }

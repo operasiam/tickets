@@ -640,6 +640,27 @@ async function adminWrite(env, e, b) {
       await log(env, e.id, b.who || 'dashboard', 'release', ids.join(' '));
       return { seats: ids };
     }
+    case 'guestTickets': { // QR tickets of a guest the dashboard gave held seats to: one per seat, order = the VIP id
+      const no = clean(b.order, 20), list = x => (x || []).map(s => clean(s, 8)).slice(0, 60), make = list(b.make), off = list(b.off);
+      if (!no) fail('no order');
+      const inList = l => l.map(() => '?').join(',');
+      if (off.length) {
+        const { results: inn } = await env.DB.prepare(`SELECT seat FROM tickets WHERE event_id=? AND order_no=? AND status='ok' AND checked_at IS NOT NULL AND seat IN (${inList(off)})`).bind(e.id, no, ...off).all();
+        if (inn.length) fail('Already checked in at the door: ' + inn.map(r => label(r.seat)).join(', '));
+        await env.DB.prepare(`UPDATE tickets SET status='void' WHERE event_id=? AND order_no=? AND status='ok' AND seat IN (${inList(off)})`).bind(e.id, no, ...off).run();
+      }
+      if (make.length) {
+        const { results: held } = await env.DB.prepare(`SELECT id FROM seats WHERE event_id=? AND status=3 AND id IN (${inList(make)})`).bind(e.id, ...make).all();
+        if (held.length !== new Set(make).size) fail('These seats are not held any more');
+        const other = await env.DB.prepare(`SELECT seat, order_no FROM tickets WHERE event_id=? AND order_no<>? AND status='ok' AND seat IN (${inList(make)})`).bind(e.id, no, ...make).first();
+        if (other) fail(`${label(other.seat)} already has a ticket (${other.order_no})`);
+        await env.DB.batch(make.map(s => env.DB.prepare('INSERT OR IGNORE INTO tickets (token,event_id,order_no,seat,name) VALUES (?,?,?,?,?)').bind(hex(12), e.id, no, s, clean(b.name, 120))));
+      }
+      if (b.name) await env.DB.prepare("UPDATE tickets SET name=? WHERE event_id=? AND order_no=? AND status='ok'").bind(clean(b.name, 120), e.id, no).run();
+      await log(env, e.id, b.who || 'dashboard', 'guestTickets', `${no} +${make.join(' ')} -${off.join(' ')}`);
+      const { results } = await env.DB.prepare("SELECT token,seat FROM tickets WHERE event_id=? AND order_no=? AND status='ok'").bind(e.id, no).all();
+      return results.filter(r => make.includes(r.seat)).map(r => ({ seat: r.seat, qr: ticketUrl(env, r.token) }));
+    }
     case 'setEvent': { // open/close sales, test flag
       const f = b.set || {};
       await env.DB.prepare('UPDATE events SET sale_open=COALESCE(?,sale_open), sale_close=COALESCE(?,sale_close), test=COALESCE(?,test) WHERE id=?')

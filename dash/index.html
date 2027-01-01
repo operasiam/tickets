@@ -189,6 +189,7 @@ h1 .back{font-size:14px;font-weight:500;color:var(--ink2);text-decoration:none;m
 .ded{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--ink2);margin-top:6px}
 .ded b{color:var(--ink);font-weight:600}
 /* holds list */
+#tdlg{width:760px}.tixs{max-height:66vh;overflow:auto;margin-top:12px}.tixs figure{margin:0 0 16px}.tixs img{display:block;width:100%;border-radius:4px}.tixs figcaption{display:flex;justify-content:space-between;align-items:center;margin-top:6px}.tixs a{text-decoration:none}
 .stb.door{background:#fbece5;color:#a8492a}.vseats{display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow:auto}.vseats button{min-width:52px;min-height:40px}.vseats button[aria-pressed=true]{background:var(--res);border-color:var(--res);color:#fff;font-weight:700}.osc{max-height:440px;overflow:auto;overscroll-behavior-y:auto}.osc table th{position:sticky;top:0;background:var(--surf);z-index:1}.osc .tw{overflow:visible}
 .ofr{border:1.5px solid var(--line);border-top:5px solid var(--fc);border-radius:12px;padding:12px 14px;margin-bottom:16px}.ofr.f-door{--fc:#d97757}.ofr.f-free{--fc:#8b7f6e}.ofr.f-online{--fc:#348dcc}.ofr.f-perf{--fc:#7a5cc0}.stb.sent{background:#e3f6ea;color:#1d7a43}.stb.sign{background:#fdf1d6;color:#8a5a00}.ofh{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;justify-content:space-between;margin-bottom:8px;font-size:13.5px;color:var(--ink2)}.ofh h3{margin:0;font-size:17px;color:var(--ink)}.ofh h3 small{font-weight:400;color:var(--ink2);font-size:13.5px}
 #hlmsg{margin:0 0 10px;color:#1d7a43;font-size:14px}#hlmsg a{color:inherit;font-weight:700}#verr{color:#c0392b;font-size:13px;margin-top:8px}
@@ -398,6 +399,7 @@ a{color:var(--acc)}
 </div>
 <div class="adm" id="adm" hidden></div>
 <div class="adm door" id="door" hidden></div>
+<dialog id="tdlg"><div id="tbox"></div></dialog>
 <dialog id="ddlg"><div id="dbox"></div></dialog>
 <dialog id="odlg"><form method="dialog"><h3 style="margin:0">Sales from another channel</h3><div class="hint" style="margin-top:4px">For money sold outside this system, e.g. Ticketmelon phase 1. Added to the revenue card. Owners only; saved in the audit log.</div>
 <label>Channel name</label><input id="olab" maxlength="60" placeholder="Ticketmelon (phase 1)">
@@ -828,7 +830,7 @@ function ordersPage(admin){$('oexp').hidden=!can('export');perfFresh();const a=o
   $('oq').placeholder=admin?'Search order no., name, e-mail, phone or seat':'Search order no., name or seat';
   const paid=a.filter(o=>ost(o)==='paid');$('ocnt').textContent=a.filter(o=>!o.perf).length+' orders · '+paid.reduce((s,o)=>s+o.seats.length,0)+' paid seats · '+B(paid.reduce((s,o)=>s+o.paid,0));
   const who=o=>'<div class="who">'+esc(o.name)+(o.email||o.tel?'<small>'+esc([o.email,o.tel].filter(Boolean).join(' · '))+'</small>':'')+'</div>';
-  const sb=o=>{const s=ost(o);return '<span class="stb '+s+'">'+OSTN[s]+'</span>'};
+  const sb=o=>{const s=ost(o);return '<span class="stb '+s+'">'+OSTN[s]+'</span>'+(o.vip&&s!=='cx'&&hasTix()?' <button type="button" class="vedit" data-t="'+esc(o.id)+'">QR ticket</button>':'')};
   const list=(pg,pn)=>'<div class="tw otable"><table>'+(pg.length?'<tr><th></th><th>Order no.</th><th>Date</th><th>'+(pn||'Buyer')+'</th>'+(rec?'':'<th>Seats</th>')+'<th class="r">Qty</th><th class="r">Total</th><th>Status</th></tr>'+pg.map(o=>{const op=OPEN.has(o.id);return '<tr class="or'+(op?' open':'')+'" data-o="'+esc(o.id)+'"><td><span class="chev">›</span></td><td><b>'+esc(o.id)+'</b>'+cpB(o.id)+'</td><td>'+dfmt(o.t,{year:'numeric'})+'<br><small style="color:var(--mute)">'+tfmt(o.t)+'</small></td><td>'+who(o)+'</td>'+(rec?'':'<td><b>'+(esc(oSeats(o))||'—')+'</b></td>')+'<td class="r">'+o.seats.length+'</td><td class="r">'+(oAmt(o)>0?B(oAmt(o)):'—')+'</td><td>'+sb(o)+'</td></tr>'+(op?'<tr class="ox"><td></td><td colspan="7">'+oDetail(o)+'</td></tr>':'')}).join(''):'<tr><td class="empty">No orders here</td></tr>')+'</table></div><div class="ocards">'+(pg.length?pg.map(o=>'<div class="oc"><div class="h"><b>'+esc(o.id)+cpB(o.id)+'</b>'+sb(o)+'</div><div class="r"><span>'+esc(o.name)+'</span><span>'+dfmt(o.t)+' '+tfmt(o.t)+'</span></div>'+(o.email||o.tel?'<div class="r"><span>'+esc([o.email,o.tel].filter(Boolean).join(' · '))+'</span></div>':'')+'<div class="r"><span>'+o.seats.length+(o.seats.length===1?' seat · ':' seats · ')+esc(oSeats(o))+'</span><b style="color:var(--ink)">'+(oAmt(o)>0?B(oAmt(o)):'—')+'</b></div><details><summary>More</summary>'+oDetail(o)+'</details></div>').join(''):'<div class="empty">No orders here</div>')+'</div>';
   const pager=pages>1?'<div class="pager">'+'<button id="opp" '+(OPG?'':'disabled')+'>‹ Newer</button><span>Page '+(OPG+1)+' of '+pages+'</span><button id="opn" '+(OPG<pages-1?'':'disabled')+'>Older ›</button></div>':'',cut=L=>L.slice(OPG*PS,OPG*PS+PS);
   const keep={};$('osec').querySelectorAll('.osc').forEach(e=>keep[e.dataset.c]=[e.scrollTop,e.scrollLeft]); // the list is redrawn every minute: stay where the reader was
@@ -837,6 +839,7 @@ function ordersPage(admin){$('oexp').hidden=!can('export');perfFresh();const a=o
   $('osec').querySelectorAll('.osc').forEach(e=>{const k=keep[e.dataset.c];if(k){e.scrollTop=k[0];e.scrollLeft=k[1]}});
   if($('opp')){$('opp').onclick=()=>{OPG--;ordersPage(admin)};$('opn').onclick=()=>{OPG++;ordersPage(admin)}}}
 $('pg-orders').addEventListener('click',e=>{const c=e.target.closest('.cp');if(c){e.stopPropagation();navigator.clipboard&&navigator.clipboard.writeText(c.dataset.cp);c.textContent='✓';setTimeout(()=>c.textContent='⧉',1200);return}
+  const te=e.target.closest('[data-t]');if(te)return openTix(te.dataset.t);
   const ve=e.target.closest('[data-v]');if(ve)return editVip(ve.dataset.v);
   const r=e.target.closest('tr.or');if(r){OPEN.has(r.dataset.o)?OPEN.delete(r.dataset.o):OPEN.add(r.dataset.o);ordersPage(SE())}});
 $('oq').oninput=$('ost').onchange=()=>{OPG=0;if(D)ordersPage(SE())};
@@ -1102,7 +1105,27 @@ async function act(op,p){if(busy)return;if(op==='vip'&&!String(p.guest).trim()){
   try{const r=await api(op,EVK,p)||{};const ok=r.seats||p.seats||[],bad=r.failed||[];
     admMsg='Saved '+ok.length+': '+rng(ok)+(bad.length?' · NOT saved, a customer took them first: '+rng(bad):'');admErr=!!bad.length;SEL.clear();busy=false;await load()}
   catch(e){busy=false;admMsg=errText(e.message);admErr=true;await load()}}
+$('hlmsg').onclick=e=>{const b=e.target.closest('[data-t]');if(b)openTix(b.dataset.t)};
 $('vcan').onclick=()=>$('vdlg').close('');$('vform').addEventListener('input',()=>{$('verr').hidden=true});
+// ---- QR tickets of guests ----
+// The same black ticket as the e-mail (Nath's choice for guest tickets, 180 x 55 mm): no guest name on it. Staff save the picture and send it themselves.
+const hasTix=()=>can('vip')&&!CLOSED[EVK]&&!EV.record;
+function tixPng(t,o){const q=document.createElement('div'),s=byId[t.seat]||{r:'',row:'',n:t.seat},c=document.createElement('canvas'),x=c.getContext('2d'),K=10,S='"Liberation Serif","Times New Roman",serif',I='Inter,"Noto Sans Thai",sans-serif';c.width=180*K;c.height=55*K;
+  const T=(txt,X,Y,f,col,al)=>{x.font=f;x.fillStyle=col;x.textAlign=al||'left';x.fillText(txt,X*K,Y*K)},fit=(txt,f,n,w)=>{do{x.font=f(n)}while(x.measureText(txt).width>w*K&&--n>20);return f(n)};
+  x.fillStyle='#15130f';x.fillRect(0,0,1800,550);x.fillStyle='#d9b36a';x.fillRect(0,0,30,550);x.beginPath();x.roundRect(100,45,250,62,10);x.fill();T('บัตร / TICKET',22.5,8.6,'700 29px '+I,'#15130f','center');
+  T(EV.subEn,123,8.6,fit(EV.subEn,n=>'400 '+n+'px '+I,28,82),'#cdb684','right');const ti=EV.en.toUpperCase();T(ti,10,20.5,fit(ti,n=>'400 '+n+'px '+S,64,112),'#fff');
+  const L=EV.group==='love'?['โซน / ZONE',LVN[s.r]]:EVK==='nyc2027'||EVK==='carols2026'?['ห้อง / ROOM',s.r===2?'Banyan II':'Banyan I']:['ชั้น / FLOOR','Floor '+s.r];
+  T(L[0],10,29,'400 28px '+I,'#cdb684');T(L[1],10,37.5,'700 52px '+I,'#fff');T('แถว / ROW',48,29,'400 28px '+I,'#cdb684');T(String(s.row),48,38,'400 98px '+S,'#eccd8c');T('ที่นั่ง / SEAT',74,29,'400 28px '+I,'#cdb684');T(String(s.n),74,38,'400 98px '+S,'#eccd8c');
+  T('รหัสบัตร / Ticket code',10,49.5,'400 28px '+I,'#cdb684');const w=x.measureText('รหัสบัตร / Ticket code').width/K;T(o.id+'-'+seatName(t.seat).replace(/[ ·]+/g,''),12+w,49.5,'400 28px '+I,'#fff');
+  if(o.st===VST[1][0]&&o.vip.price){T('จ่ายหน้างาน / PAY AT THE DOOR',123,43.5,'400 24px '+I,'#cdb684','right');T(B(o.vip.price),123,49.5,'700 44px '+I,'#fff','right')}
+  x.strokeStyle='#6b5836';x.lineWidth=4;x.setLineDash([12,10]);x.beginPath();x.moveTo(1300,0);x.lineTo(1300,550);x.stroke();
+  const m=new QRCode(q,{text:t.qr,width:64,height:64,correctLevel:QRCode.CorrectLevel.M})._oQRCode,n=m.getModuleCount(),u=Math.floor(400/(n+8)),z=u*(n+8),X0=Math.round(1550-z/2),Y0=Math.round(240-z/2);x.fillStyle='#fff';x.beginPath();x.roundRect(X0,Y0,z,z,15);x.fill();x.fillStyle='#000';
+  for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(m.isDark(r,k))x.fillRect(X0+(k+4)*u,Y0+(r+4)*u,u,u);T('SCAN AT ENTRANCE',155,49.5,'400 28px '+I,'#cdb684','center');return c.toDataURL('image/png')}
+async function openTix(id){const o=vipOrders().find(x=>x.id===id),k=EVK;if(!o)return;const close='<div class="row"><button type="button" id="tclose">Close</button></div>',put=h=>{$('tbox').innerHTML=h;$('tclose').onclick=()=>$('tdlg').close()};
+  put('<h3 style="margin:0">'+esc(o.name)+'</h3><div class="hint" role="status">Opening the ticket…</div>'+close);if(!$('tdlg').open)$('tdlg').showModal();
+  try{const L=await api('guestTickets',k,{id});if(document.fonts){await Promise.all(['400 28px Inter','700 28px Inter'].map(f=>document.fonts.load(f,'Aก'))).catch(()=>{})}if(k!==EVK||!$('tdlg').open)return;
+    put('<h3 style="margin:0">'+esc(o.name)+' · '+esc(rng(o.seats))+'</h3><div class="hint" style="margin-top:4px">'+L.length+(L.length===1?' ticket':' tickets, one per seat')+' · ready to scan at the door. Save the picture and send it to the guest; nothing is e-mailed.</div><div class="tixs">'+L.map(t=>{const u=tixPng(t,o);return '<figure><img alt="Ticket '+esc(seatName(t.seat))+'" src="'+u+'"><figcaption><b>'+esc(seatName(t.seat))+'</b><a class="vedit" download="Ticket '+esc(seatName(t.seat).replace(/[ ·]+/g,''))+' '+esc(o.id)+'.png" href="'+u+'">Download</a></figcaption></figure>'}).join('')+'</div>'+close)}
+  catch(e){if(signinErr(e))return $('tdlg').close();put('<h3 style="margin:0">'+esc(o.name)+'</h3><p style="color:#c0392b">'+esc(errText(e.message))+'</p>'+close)}}
 function vform(v){$('vg').value=v.group;$('vn').value=v.guest;$('vs').value=v.st;$('vp').value=v.price||'';$('vno').value=v.note;$('verr').hidden=true}
 const vfields=()=>({group:$('vg').value,guest:$('vn').value,st:$('vs').value,price:Number($('vp').value)||0,note:$('vno').value});
 function editVip(id){const v=D.vip.find(x=>x.id===id);if(!v)return;$('vdt').textContent='Edit '+(v.guest||id);$('vgive').hidden=$('vtot').hidden=true;$('vp').oninput=null;$('vok').onclick=null;vform(v);
@@ -1121,7 +1144,7 @@ function giveSeat(id){const tg=M.bk[id]||'',same=seats.filter(s=>M.kind[s.id]===
   $('vok').onclick=async e=>{e.preventDefault();if(busy)return;const L=same.filter(i=>on.has(i)),f=vfields(),err=m=>{$('verr').textContent=m;$('verr').hidden=false};
     if(!L.length)return err('Choose at least one seat');if(!f.guest.trim())return err('Please enter the guest name');if(f.st!==VST[0][0]&&!(f.price>0))return err('Please enter the price per seat');
     busy=true;$('vok').disabled=true;$('verr').hidden=true;
-    try{const r=await api('assign',k,Object.assign({seats:L},f));$('vdlg').close('');busy=false;await load();if(k===EVK){const m=$('hlmsg');m.innerHTML='✓ '+esc(rng(r.seats))+' → '+esc(f.guest)+' · now in Orders as <a href="#/'+k+'/orders">'+esc(r.id)+'</a>';m.hidden=false}}
+    try{const r=await api('assign',k,Object.assign({seats:L},f));$('vdlg').close('');busy=false;await load();if(k===EVK){const m=$('hlmsg');m.innerHTML='✓ '+esc(rng(r.seats))+' → '+esc(f.guest)+' · now in Orders as <a href="#/'+k+'/orders">'+esc(r.id)+'</a>'+(r.tickets?' · <button type="button" class="vedit" data-t="'+esc(r.id)+'">'+(r.tickets>1?r.tickets+' QR tickets':'QR ticket')+'</button>':r.tixError?' · <span style="color:#c0392b">QR ticket not made yet: '+esc(r.tixError)+'</span>':'');m.hidden=false}}
     catch(x){busy=false;if(signinErr(x))$('vdlg').close('');else{err(errText(x.message));load()}}
     $('vok').disabled=false};
   $('vdlg').onclose=null;$('vdlg').returnValue='';$('vdlg').showModal();$('vn').focus()}

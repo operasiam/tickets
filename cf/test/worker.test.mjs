@@ -238,6 +238,22 @@ test('dashboard admin: data shape, hold and release', async () => {
   assert.deepEqual((await post({ api: 'release', event: EV, seats: ['1K13'] })).result.seats, ['1K13']);
 });
 
+test('guest tickets: one per held seat, same QR again, scans, void before release', async () => {
+  const post = async body => (await (await mf.dispatchFetch('http://w.test/admin', { method: 'POST', headers: { 'x-admin-key': ADMIN }, body: JSON.stringify({ event: EV, ...body }) })).json());
+  const gt = b => post({ api: 'guestTickets', order: 'FD27-VIP-001', ...b });
+  await post({ api: 'hold', seats: ['1K14', '1K15'], tag: 'HOLD · x' });
+  const a = (await gt({ make: ['1K14', '1K15'], name: 'Khun A' })).result, b = (await gt({ make: ['1K14', '1K15'], name: 'Khun B' })).result;
+  assert.equal(a.length, 2); assert.deepEqual(a, b);
+  assert.equal((await gt({ make: ['1K16'], name: 'x' })).ok, false);                            // not held
+  assert.match((await gt({ order: 'FD27-VIP-002', make: ['1K14'], name: 'x' })).error, /already has a ticket/);
+  const tk = a.find(x => x.seat === '1K14').qr.split('t=')[1], t2 = a.find(x => x.seat === '1K15').qr.split('t=')[1];
+  const r = (await call('checkin', tk, PIN)).result; assert.equal(r.s, 'ok'); assert.equal(r.name, 'Khun B');
+  assert.match((await gt({ off: ['1K14'] })).error, /checked in/);
+  assert.equal((await gt({ off: ['1K15'] })).ok, true);
+  assert.equal((await call('checkin', t2, PIN)).result.s, 'invalid');
+  await post({ api: 'release', seats: ['1K14', '1K15'] });
+});
+
 test('step counter: totals only, right site only, known steps only', async () => {
   const SITE = 'https://tickets.maxproduction.co.th';
   const hit = (b, origin = SITE) => mf.dispatchFetch('http://w.test/c', { method: 'POST', headers: { origin }, body: typeof b === 'string' ? b : JSON.stringify(b) });
