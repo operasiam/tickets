@@ -189,6 +189,9 @@ h1 .back{font-size:14px;font-weight:500;color:var(--ink2);text-decoration:none;m
 .ded{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--ink2);margin-top:6px}
 .ded b{color:var(--ink);font-weight:600}
 /* holds list */
+.stb.door{background:#fbece5;color:#a8492a}.vseats{display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow:auto}.vseats button{min-width:52px;min-height:40px}.vseats button[aria-pressed=true]{background:var(--res);border-color:var(--res);color:#fff;font-weight:700}.osc{max-height:440px;overflow:auto;overscroll-behavior-y:auto}.osc table th{position:sticky;top:0;background:var(--surf);z-index:1}.osc .tw{overflow:visible}
+.ofr{border:1.5px solid var(--line);border-top:5px solid var(--fc);border-radius:12px;padding:12px 14px;margin-bottom:16px}.ofr.f-door{--fc:#d97757}.ofr.f-free{--fc:#8b7f6e}.ofr.f-online{--fc:#348dcc}.ofr.f-perf{--fc:#7a5cc0}.stb.sent{background:#e3f6ea;color:#1d7a43}.stb.sign{background:#fdf1d6;color:#8a5a00}.ofh{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;justify-content:space-between;margin-bottom:8px;font-size:13.5px;color:var(--ink2)}.ofh h3{margin:0;font-size:17px;color:var(--ink)}.ofh h3 small{font-weight:400;color:var(--ink2);font-size:13.5px}
+#hlmsg{margin:0 0 10px;color:#1d7a43;font-size:14px}#hlmsg a{color:inherit;font-weight:700}#verr{color:#c0392b;font-size:13px;margin-top:8px}
 .hl{max-height:360px;overflow:auto}
 .hl table th{position:sticky;top:0;background:var(--surf);z-index:1}
 .tag{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:6px;white-space:nowrap}
@@ -321,7 +324,7 @@ a{color:var(--acc)}
 <div class="card" id="reccard" hidden></div>
 <div class="card"><h2>Early Bird vs regular price</h2><div class="hint" id="ebhint"></div><div id="eb"></div></div>
 </div></div>
-<div class="card" style="margin-bottom:14px"><h2>VIP, complimentary &amp; held seats</h2><div class="hint" id="hlhint"></div><div class="hl tw"><table id="holds"></table></div></div>
+<div class="card" style="margin-bottom:14px"><h2 id="hlh"></h2><div class="hint" id="hlhint"></div><div id="hlmsg" role="status" hidden></div><div class="hl tw"><table id="holds"></table></div></div>
 <div class="card" style="margin-bottom:14px"><div class="ch-head"><div><h2>Latest orders</h2><div class="hint" id="rhint"></div></div><a href="#" id="allord" class="sp" style="margin-left:auto;color:var(--acc);font-size:13px">All orders →</a></div><div class="tw"><table id="orders"></table></div></div>
 <div class="card" id="logcard" hidden><h2>Change log</h2><div class="hint">Saved in the AdminLog tab</div><div class="log" id="log"></div></div>
 </section>
@@ -337,9 +340,9 @@ a{color:var(--acc)}
 
 <section class="pg" id="pg-orders"><div class="card">
 <div class="tb"><input type="search" id="oq" placeholder="Search order no., name, e-mail, phone or seat" autocomplete="off">
-<select id="ost" aria-label="Status"><option value="">All statuses</option><option value="paid">Paid</option><option value="comp">Complimentary</option><option value="pend">Pending payment</option><option value="exp">Expired</option><option value="cx">Cancelled</option></select>
+<select id="ost" aria-label="Status"><option value="">All statuses</option><option value="paid">Paid</option><option value="door">Pay at door</option><option value="comp">Complimentary</option><option value="pend">Pending payment</option><option value="exp">Expired</option><option value="cx">Cancelled</option></select>
 <button id="oexp">Export CSV</button><span class="upd sp" id="ocnt"></span></div>
-<div class="tw otable"><table id="otab"></table></div><div class="ocards" id="ocards"></div><div class="pager" id="opg"></div>
+<div id="osec"></div>
 </div></section>
 
 <section class="pg" id="pg-seatmap">
@@ -404,12 +407,14 @@ a{color:var(--acc)}
 <label>Note</label><input id="onote" maxlength="200">
 <div class="row"><button value="cancel">Cancel</button><button value="ok" class="g" >Save</button></div></form></dialog>
 <dialog id="vdlg"><form method="dialog" id="vform"><h3 style="margin:0" id="vdt"></h3>
+<div id="vgive" hidden><div class="hint" id="vwas" style="margin-top:4px"></div><label id="vsl">Seats for this guest · ที่นั่งของแขกคนนี้</label><div class="vseats" id="vseats" role="group" aria-labelledby="vsl"></div></div>
 <label>Group, e.g. Somtow Guests, Sponsor</label><input id="vg" maxlength="80">
 <label>Guest name</label><input id="vn" maxlength="120">
 <label>Status</label><select id="vs"></select>
 <label>Price per seat (THB)</label><input id="vp" type="number" min="0" step="50">
 <label>Note</label><input id="vno" maxlength="500">
-<div class="row"><button value="cancel">Cancel</button><button value="ok" id="vok" class="g" >Save</button></div></form></dialog>
+<div class="dtot" id="vtot" hidden></div><div id="verr" role="alert" hidden></div>
+<div class="row"><button type="button" id="vcan">Cancel</button><button value="ok" id="vok" class="g" >Save</button></div></form></dialog>
 <div class="tt" id="tt"></div>
 <script>
 // ---- settings (Opera Siam Dashboard Apps Script, nath@operasiam.com) ----
@@ -493,8 +498,8 @@ const daysTo=(show,now)=>Math.round((Date.parse(dkey(show))-Date.parse(dkey(now)
 const dfmt=(d,o)=>new Date(d).toLocaleDateString('en-GB',Object.assign({timeZone:'Asia/Bangkok',day:'numeric',month:'short'},o||{}));
 const tfmt=(d,s)=>new Date(d).toLocaleTimeString('en-GB',Object.assign({timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit'},s?{second:'2-digit'}:{}));
 const DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-const OSTN={paid:'Paid',comp:'Complimentary',pend:'Pending payment',exp:'Expired',cx:'Cancelled'};
-function ost(o){const s=o.st||'';if(/ยกเลิก|cancel/i.test(s))return 'cx';if(/หมดเวลา|expire/i.test(s))return 'exp';if(o.ok)return o.paid>0?'paid':'comp';return 'pend'}
+const OSTN={paid:'Paid',comp:'Complimentary',pend:'Pending payment',exp:'Expired',cx:'Cancelled',door:'Pay at door',sent:'Ticket sent',seat:'Has a seat',sign:'No seat yet'};
+function ost(o){const s=o.st||'';if(o.perf)return s;if(o.vip)return {[VST[0][0]]:'comp',[VST[1][0]]:'door',[VST[2][0]]:'paid'}[s]||'cx';if(/ยกเลิก|cancel/i.test(s))return 'cx';if(/หมดเวลา|expire/i.test(s))return 'exp';if(o.ok)return o.paid>0?'paid':'comp';return 'pend'}
 const feeRate=o=>{const m=String(o.pm||'').toUpperCase();if(m)return m==='CASH'?0:/PROMPT|QR/.test(m)?0.0027:/CARD/.test(m)?0.035:0.025;return FEE[String(o.pay||'').toLowerCase()]||0};
 // gross incl. VAT → VAT part, estimated Beam fee, money left
 const feeOf=o=>o.fee!=null&&!isNaN(o.fee)?o.fee:o.paid*feeRate(o);
@@ -552,7 +557,7 @@ const ic=k=>'<svg viewBox="0 0 24 24">'+IC[k]+'</svg>';
 function side(){const e='#/'+EVK+'/',a=(pg,lab,icon,cls,soon)=>'<a href="'+e+pg+'" class="'+(ROUTE.pg===pg?'on ':'')+(cls||'')+(soon?' soon':'')+'">'+(icon?ic(icon):'')+lab+(soon?'<small>part 2</small>':'')+'</a>';
   $('side').innerHTML='<div class="brand">OPERA SIAM</div><a href="#/">'+ic('all')+'All events</a><div class="sh">'+evTitle(EVK)+'</div>'+a('overview','Overview','overview')+a('trends','Sales trends','trends')+a('analytics','Analytics','analytics')+a('orders','Orders','orders')+a('seatmap','Seat map','seatmap')+a('checkin','Check-in / scan logs','checkin')+(EVK==='nyc2027'?a('performers','Performer tickets','performers'):'')+a('prices','Ticket prices','prices')+
    '<div class="sh">Marketing tools</div>'+a('promo','Promo codes','mkt','sub',!EV.record)+(EVK==='nyc2027'?a('funnel','Where buyers drop off','mkt','sub'):'')+(OWN()?a('meta','Meta Ads','mkt','sub'):'')+a('pixel','Sales by source / Meta Pixel','mkt','sub')+(OWN()||can('audit')?'<div class="sh">Admin</div>'+(OWN()?'<a href="#/team">'+ic('details')+'Team &amp; permissions</a>':'')+(can('audit')?'<a href="#/audit">'+ic('orders')+'Audit log</a>':''):'')+(EV.record?'':'<div class="sh">Coming next</div>'+a('refunds','Refunds','refunds','',1)+a('details','Event details & page','details','',1))}
-function onRoute(){const r=parseHash();if(r.pg==='prices')PR=null;if(r.ev&&r.ev!==EVK){setEv(r.ev);SEL.clear();LOST=[];HIT.clear();admMsg='';doorReset();D=ALL[r.ev]||null}ROUTE=r;
+function onRoute(){const r=parseHash();if(r.pg==='prices')PR=null;if(r.ev&&r.ev!==EVK){setEv(r.ev);SEL.clear();LOST=[];HIT.clear();admMsg='';doorReset();$('hlmsg').hidden=true;D=ALL[r.ev]||null}ROUTE=r;
   document.body.classList.toggle('inev',!!r.ev);if(!r.ev)$('mapchk').hidden=true;document.querySelectorAll('.pg').forEach(p=>p.classList.toggle('on',p.id==='pg-'+r.pg));
   const slot=r.pg==='seatmap'?'sm':'ov';$(slot+'-map').appendChild($('mapcard'));$(slot+'-adm').append($('adm'),$('door'));
   if(r.ev){side();$('allord').href='#/'+EVK+'/orders'}window.scrollTo(0,0);
@@ -565,7 +570,7 @@ async function api(fn,...a){
   const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:TOKEN,api:fn,a})});
   const j=await r.json();if(!j.ok)throw new Error(j.error);return j.result}
 function errText(m){m=String(m||'');if(m.startsWith('busy:'))return 'No longer free: '+m.slice(5).split(',').map(seatName).join(', ');if(m.startsWith('notheld:'))return 'Only held seats can be released: '+m.slice(8);if(m.startsWith('notallowed:'))return m.slice(11)+' is not authorised. Please ask Nath.';
-  if(m==='noguest')return 'Please enter the guest name';if(m==='readonly')return 'This account is view only';if(m==='signin')return 'Please sign in again';return 'Failed: '+m}
+  if(m.startsWith('given:'))return 'No longer a free held seat: '+m.slice(6).split(',').map(seatName).join(', ')+'. Someone may have just given it away';if(m==='noprice')return 'Please enter the price per seat';if(m==='noguest')return 'Please enter the guest name';if(m==='readonly')return 'This account is view only';if(m==='signin')return 'Please sign in again';return 'Failed: '+m}
 function showLogin(msg){$('app').hidden=true;$('login').hidden=false;$('lerr').hidden=!msg;$('lerr').textContent=msg||'';
   if(window.google&&google.accounts){google.accounts.id.renderButton($('gbtn'),{theme:'filled_black',size:'large',shape:'pill',text:'signin_with',locale:'en'})}}
 async function onCred(resp){TOKEN=resp.credential;try{const r=await api('login');TOKEN=r.session;localStorage.setItem('dses',TOKEN)}catch(e){TOKEN='';return showLogin(errText(e.message))}await start()}
@@ -677,6 +682,7 @@ function ring(){const cap=M.cap,paid=M.cnt('k2'),cv=M.cnt('kc')+M.cnt('kv'),hd=M
    '<div class="rl">'+(left?'<b style="color:var(--ink)">'+left+'</b> '+(EV.record?'seats not sold':'seats still to sell'):'<b style="color:var(--acc)">Sold out!</b>')+(cv||hd?' · sold includes '+[cv&&cv+' comps/VIP',hd&&hd+' held'].filter(Boolean).join(' + ')+' (฿0)':'')+'</div>'}
 const CH='M-2.3 -7H2.3A2.8 2.8 0 0 1 5.1 -4.2V-.9A2.8 2.8 0 0 1 2.3 1.9H-2.3A2.8 2.8 0 0 1 -5.1 -.9V-4.2A2.8 2.8 0 0 1 -2.3 -7ZM-4.2 .9H4.2A1.4 1.4 0 0 1 5.6 2.3V3.7A1.4 1.4 0 0 1 4.2 5.1H-4.2A1.4 1.4 0 0 1 -5.6 3.7V2.3A1.4 1.4 0 0 1 -4.2 .9Z';
 const XG='linear-gradient(45deg,transparent 42%,#ff2d2d 42%,#ff2d2d 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,#ff2d2d 42%,#ff2d2d 58%,transparent 58%),';
+const holdTag=tg=>{const p=String(tg||'').split(/\s*·\s*/);if(!/^HOLD$/i.test(p[0]))return {by:'—',who:tg};return p.length===2&&!/^[\w.+-]+$/.test(p[1])?{by:'—',who:p[1]}:{by:p[1]||'—',who:p.slice(2).join(' · ')}};
 const KN={k0:'Free',k2:'Sold',kc:'Complimentary',kv:'Paying VIP',k3:'Held',k1:'Checking out (15-min lock)'};
 // Row letters at both ends of each row (the Carols room drawing has none; NY's drawing already has them)
 // New Year: row counted inside its zone, same rule as the sales page (display only). Right wing = Banyan II: rows C-H front 1-6, separate J-L block rear 1-3
@@ -724,18 +730,23 @@ function zones(){const Z=EV.zones,zr=zoneRev();
 function eb(el,hint){const card=el.closest('.card');if(card)card.hidden=!!EV.noEB;if(EV.noEB)return;const e=M.paidO.filter(o=>new Date(o.t)<=M.ee),r=M.paidO.filter(o=>new Date(o.t)>M.ee);const es=e.reduce((a,o)=>a+o.seats.length,0),rs=r.reduce((a,o)=>a+o.seats.length,0),er=e.reduce((a,o)=>a+o.paid,0),rr=r.reduce((a,o)=>a+o.paid,0);
   if(hint)hint.textContent='Early Bird until '+dfmt(D.earlyEnd,{year:'numeric'})+' '+tfmt(D.earlyEnd);
   el.innerHTML='<div class="split">'+(es?'<div style="flex:'+es+';background:#fbe7b5;color:#6b4e00">Early Bird '+es+' · '+B(er)+'</div>':'')+(rs?'<div style="flex:'+rs+';background:#f6e2d8;color:var(--ink)">Regular '+rs+' · '+B(rr)+'</div>':'')+(!es&&!rs?'<div style="flex:1;color:var(--mute)">—</div>':'')+'</div><div class="hint" style="margin:0">Discount codes used in '+M.paidO.filter(o=>o.code).length+' orders · comps via code '+M.compO.length+' orders</div>'}
-// VIP, complimentary & plain holds in one list
-function holds(admin){const R=[];
+// The lobby (Nath 1 Jan 2027): held seats nobody has dealt with yet, one per row. Once given to a guest a seat leaves here and is an order on the Orders page.
+// A finished record (Daiku) keeps the full VIP, comp and held list.
+function holds(admin){const R=[],rec=!!EV.record;$('hlh').textContent=rec?'VIP, complimentary & held seats':'Held seats waiting for a guest · ที่นั่งที่กันไว้ รอจัดการ';
+  if(rec){
   M.V.forEach(v=>R.push({seats:v.seats,type:v.st==='บัตรเชิญ (ฟรี)'?['c','Complimentary']:v.st==='จ่ายหน้างาน'?['d','Pay at door'+(v.total?' · '+B(v.total):'')]:['v','Paying VIP'+(v.total?' · '+B(v.total):'')],by:String(v.by).split('@')[0],who:[v.guest,v.group?'('+v.group+')':'',v.note?'· '+v.note:''].filter(Boolean).join(' '),t:v.t,id:v.id}));
   M.compO.forEach(o=>R.push({seats:o.seats,type:['c','Comp via code'],by:'online',who:o.name+(o.code?' · code '+o.code:''),t:o.t}));
-  const pf=seats.filter(s=>M.st[s.id]===3&&/^PERF-/.test(M.bk[s.id])).map(s=>s.id);if(pf.length)R.push({seats:pf,type:['c','Complimentary'],by:'—',who:'Performer tickets',t:''});
+  const pf=seats.filter(s=>M.st[s.id]===3&&/^PERF-/.test(M.bk[s.id])).map(s=>s.id);if(pf.length)R.push({seats:pf,type:['c','Complimentary'],by:'—',who:'Performer tickets',t:''})}
   const g={};seats.forEach(s=>{if(M.kind[s.id]!=='k3')return;const tg=M.bk[s.id]||'HOLD';(g[tg]=g[tg]||[]).push(s.id)});
-  Object.entries(g).forEach(([tg,ids])=>{const p=tg.split(/\s*·\s*/);const isH=/^HOLD$/i.test(p[0]);R.push({seats:ids,type:['h','Held'],by:isH?(p[1]||'—'):'—',who:isH?(p.slice(2).join(' · ')||'—'):tg,t:''})});
+  Object.entries(g).forEach(([tg,ids])=>{const h=holdTag(tg),one=!rec&&!CLOSED[EVK];(one?ids.map(i=>[i]):[ids]).forEach(x=>R.push({seats:x,type:['h','Held'],by:h.by,who:h.who||'—',t:'',give:one&&x[0]}))});
   const order={c:0,v:1,d:2,h:3};R.sort((a,b)=>order[a.type[0]]-order[b.type[0]]||String(b.t).localeCompare(String(a.t)));
   const n=R.reduce((a,r)=>a+r.seats.length,0),by=k=>R.filter(r=>r.type[0]===k).reduce((a,r)=>a+r.seats.length,0);
-  $('hlhint').textContent=n+' seats · complimentary '+by('c')+' · paying VIP '+(by('v')+by('d'))+' · held '+by('h')+(EV.record?' · from the Ticket Assign sheet and free companion codes':' · from the “VIP & บัตรเชิญ” tab, comp codes and held seats');
-  $('holds').innerHTML=R.length?'<tr><th>Seats</th><th class="r">Count</th><th>Type</th><th>Held / recorded by</th><th>Guest / purpose</th><th>Date</th>'+(admin?'<th></th>':'')+'</tr>'+R.map(r=>'<tr><td><b>'+esc(rng(r.seats))+'</b></td><td class="r">'+r.seats.length+'</td><td><span class="tag '+r.type[0]+'">'+esc(r.type[1])+'</span></td><td>'+esc(r.by)+'</td><td>'+esc(r.who)+'</td><td>'+(r.t?dfmt(r.t):'')+'</td>'+(admin?'<td>'+(r.id?'<button class="vedit" data-v="'+esc(r.id)+'">Edit</button>':'')+'</td>':'')+'</tr>').join(''):'<tr><td class="empty">Nothing yet</td></tr>';
-  $('holds').querySelectorAll('.vedit').forEach(b=>b.onclick=()=>editVip(b.dataset.v))}
+  if(rec)$('hlhint').textContent=n+' seats · complimentary '+by('c')+' · paying VIP '+(by('v')+by('d'))+' · held '+by('h')+(EV.record?' · from the Ticket Assign sheet and free companion codes':' · from the “VIP & บัตรเชิญ” tab, comp codes and held seats');
+  else{const C=c=>vipOrders().filter(o=>ost(o)!=='cx'&&ocat(o)===c).reduce((a,o)=>a+o.seats.length,0);$('hlhint').innerHTML=(CLOSED[EVK]?n+' held seats':n+(n===1?' seat':' seats')+' waiting. Press Edit to give one to a guest: it moves to Orders')+' · already given: '+C('door')+' pay at door, '+C('free')+' complimentary · <a href="#/'+EVK+'/orders" style="color:var(--acc)">See Orders →</a>'}
+  $('holds').innerHTML=R.length?'<tr><th>Seats</th>'+(rec?'<th class="r">Count</th><th>Type</th>':'')+'<th>Held / recorded by</th><th>'+(rec?'Guest / purpose</th><th>Date':'Held for')+'</th>'+(admin?'<th></th>':'')+'</tr>'+R.map(r=>'<tr><td><b>'+esc(rng(r.seats))+'</b></td>'+(rec?'<td class="r">'+r.seats.length+'</td><td><span class="tag '+r.type[0]+'">'+esc(r.type[1])+'</span></td>':'')+'<td>'+esc(r.by)+'</td><td>'+esc(r.who)+'</td>'+(rec?'<td>'+(r.t?dfmt(r.t):'')+'</td>':'')+(admin?'<td>'+(r.id?'<button class="vedit" data-v="'+esc(r.id)+'">Edit</button>':r.give?'<button class="vedit" data-give="'+esc(r.give)+'" aria-label="Edit '+esc(seatName(r.give))+'">Edit</button>':'')+'</td>':'')+'</tr>').join(''):'<tr><td class="empty">'+(rec?'Nothing yet':'No held seats waiting')+'</td></tr>';
+  $('holds').querySelectorAll('.vedit').forEach(b=>b.onclick=()=>b.dataset.give?giveSeat(b.dataset.give):editVip(b.dataset.v))}
+// Guests from the "VIP & บัตรเชิญ" tab as orders, for the Orders page only: every total already counts them from D.vip
+const vipOrders=()=>EV.record?[]:D.vip.filter(v=>v.id).map(v=>({id:v.id,t:v.t,name:v.guest,seats:v.seats,full:v.total,paid:v.st==='จ่ายแล้ว'?v.total:0,st:v.st,pay:vst(v.st),code:'',disc:0,src:'Guest list',vip:v}));
 function recent(admin){$('rhint').textContent=admin?'Admins see full names':'Customer names partly hidden · no e-mails or phone numbers';const a=M.O.slice().sort((x,y)=>new Date(y.t)-new Date(x.t)).slice(0,10);
   $('orders').innerHTML=a.length?'<tr><th>No.</th><th>Date</th><th>Time</th><th>Customer</th><th>Seats</th><th>Source</th><th class="r">Amount</th></tr>'+a.map(o=>'<tr><td>'+esc(o.id)+'</td><td>'+dfmt(o.t)+'</td><td>'+tfmt(o.t)+'</td><td>'+esc(o.name)+'</td><td>'+esc(rng(o.seats))+'</td><td>'+(o.paid<=0?'<span class="pill vp">Comp</span>':esc(srcName(o.src)))+'</td><td class="r">'+(o.paid<=0?'—':B(o.paid))+'</td></tr>').join(''):'<tr><td class="empty">No orders yet</td></tr>'}
 function log(admin){$('logcard').hidden=!admin;if(!admin)return;const LG=D.log.filter(r=>!EV.salesStart||new Date(r[0])>=new Date(EV.salesStart));$('log').innerHTML=LG.length?LG.map(r=>'<div>'+dfmt(r[0])+' '+tfmt(r[0])+' · '+esc(String(r[1]).split('@')[0])+' · '+esc(r[2])+(r[3]?' · '+esc(r[3]):'')+(r[4]?' · '+esc(r[4]):'')+'</div>').join(''):'<div class="empty">—</div>'}
@@ -799,24 +810,38 @@ function analytics(admin){const Z=EV.zones,P=M.paidO,card=(t,h,body,wide)=>'<div
 
 // ---- Orders ----
 let OPG=0,OPEN=new Set();
+// Four frames, never mixed, each scrolls on its own (Nath 1 Jan 2027)
+const OCATS=[['online','Bought through Beam','ลูกค้าซื้อผ่าน Beam'],['door','Pay at the door','แอดมินจัดที่นั่งให้ จ่ายหน้างาน'],['free','Free tickets','บัตรเชิญ บัตรฟรี'],['perf','Performers','นักแสดง']];
+// performer sign-ups (their own list, New Year only for now) in the shape of an order
+const perfOrders=()=>EVK==='nyc2027'&&PF?PF.rows.filter(r=>!r.off).map(r=>({id:'PERF-'+r.id,t:r.t,name:r.name,email:r.email,tel:r.phone,seats:r.tix?[r.tix.seat]:[],full:0,paid:0,st:r.tix?r.tix.mailed?'sent':'seat':'sign',code:'',disc:0,src:'Performers',pay:'',perf:r})):[];
+let PFT=0;async function perfFresh(){if(EVK!=='nyc2027'||PFB||Date.now()-PFT<55e3)return;PFT=Date.now();PFB=1;try{PF=await api('performers','nyc2027')}catch(e){if(signinErr(e))return}finally{PFB=0}if(ROUTE.pg==='orders'&&ROUTE.ev==='nyc2027'&&D)ordersPage(SE())}
+const oSeats=o=>o.perf?o.seats.map(pfShow).join(', '):rng(o.seats);
+const ocat=o=>o.perf?'perf':o.vip?(o.st===VST[0][0]||(ost(o)==='cx'&&!o.full)?'free':'door'):o.paid<=0?'free':o.src==='door'?'door':'online';
+const oAmt=o=>ost(o)==='door'?o.full:o.paid; // pay at door: what is still to collect
 function oRows(){const q=$('oq').value.trim().toLowerCase(),f=$('ost').value;
-  return D.orders.filter(o=>{if(f&&ost(o)!==f)return false;if(!q)return true;return [o.id,o.name,o.email,o.tel,o.code,o.seats.join(' '),o.seats.map(seatName).join(' '),rng(o.seats)].join(' ').toLowerCase().includes(q)}).sort((x,y)=>new Date(y.t)-new Date(x.t))}
+  return D.orders.concat(vipOrders(),perfOrders()).filter(o=>{if(f&&ost(o)!==f)return false;if(!q)return true;return [o.id,o.name,o.email,o.tel,o.code,o.seats.join(' '),o.seats.map(seatName).join(' '),rng(o.seats)].join(' ').toLowerCase().includes(q)}).sort((x,y)=>new Date(y.t)-new Date(x.t))}
 const cpB=id=>'<button class="cp" data-cp="'+esc(id)+'" title="Copy order number" aria-label="Copy order number">⧉</button>';
-function oDetail(o){return '<dl><dt>Seats</dt><dd>'+esc(rng(o.seats))+' ('+o.seats.length+')</dd><dt>Full price</dt><dd>'+B(o.full)+'</dd>'+(o.code?'<dt>Discount code</dt><dd>'+esc(o.code)+(o.disc?' · −'+B(o.disc):'')+'</dd>':'')+'<dt>Paid</dt><dd>'+B(o.paid)+(o.paid>0?' · after VAT &amp; fee '+(EV.record?'':'est. ')+''+B(netOf(o)):'')+'</dd><dt>Payment</dt><dd>'+esc(o.pm||o.pay||'—')+(o.fee!=null?(EV.record?' · Ticketmelon and gateway fees '+B2(o.fee):' · Beam fee '+B(o.fee)+' (real)'):'')+'</dd><dt>Source</dt><dd>'+esc(srcName(o.src))+'</dd>'+(o.inv?'<dt>Tax invoice</dt><dd>'+esc(o.inv)+'</dd>':'')+(o.at?'<dt>Confirmed</dt><dd>'+dfmt(o.at,{year:'numeric'})+' '+tfmt(o.at)+'</dd>':'')+'<dt>Sheet status</dt><dd>'+esc(o.st||'—')+'</dd></dl>'}
-function ordersPage(admin){$('oexp').hidden=!can('export');const a=oRows(),PS=50,pages=Math.max(1,Math.ceil(a.length/PS));OPG=Math.min(OPG,pages-1);const pg=a.slice(OPG*PS,OPG*PS+PS);
+function oDetail(o){if(o.perf)return '<dl><dt>Seat</dt><dd>'+(esc(oSeats(o))||'Not chosen yet')+'</dd>'+(o.perf.part?'<dt>Instrument / group</dt><dd>'+esc(o.perf.part)+'</dd>':'')+(o.perf.guest?'<dt>Ticket for</dt><dd>'+esc(o.perf.guest)+'</dd>':'')+'</dl><a href="#/'+EVK+'/performers" style="color:var(--acc)">Give a seat or send the ticket →</a>';
+  if(o.vip){const v=o.vip,s=ost(o);return '<dl><dt>Seats</dt><dd>'+esc(o.seats.map(seatName).join(', '))+' ('+o.seats.length+')</dd>'+(v.price?'<dt>Price per seat</dt><dd>'+B(v.price)+'</dd>':'')+(s==='door'?'<dt>To collect at the door</dt><dd><b>'+B(o.full)+'</b></dd>':'<dt>Paid</dt><dd>'+B(o.paid)+'</dd>')+(v.group?'<dt>Group</dt><dd>'+esc(v.group)+'</dd>':'')+(v.note?'<dt>Note</dt><dd>'+esc(v.note)+'</dd>':'')+'<dt>Recorded by</dt><dd>'+esc(String(v.by).split('@')[0])+'</dd></dl>'+(can('vip')&&s!=='cx'?'<button type="button" class="vedit" data-v="'+esc(o.id)+'">Edit</button>':'')}
+  return '<dl><dt>Seats</dt><dd>'+esc(rng(o.seats))+' ('+o.seats.length+')</dd><dt>Full price</dt><dd>'+B(o.full)+'</dd>'+(o.code?'<dt>Discount code</dt><dd>'+esc(o.code)+(o.disc?' · −'+B(o.disc):'')+'</dd>':'')+'<dt>Paid</dt><dd>'+B(o.paid)+(o.paid>0?' · after VAT &amp; fee '+(EV.record?'':'est. ')+''+B(netOf(o)):'')+'</dd><dt>Payment</dt><dd>'+esc(o.pm||o.pay||'—')+(o.fee!=null?(EV.record?' · Ticketmelon and gateway fees '+B2(o.fee):' · Beam fee '+B(o.fee)+' (real)'):'')+'</dd><dt>Source</dt><dd>'+esc(srcName(o.src))+'</dd>'+(o.inv?'<dt>Tax invoice</dt><dd>'+esc(o.inv)+'</dd>':'')+(o.at?'<dt>Confirmed</dt><dd>'+dfmt(o.at,{year:'numeric'})+' '+tfmt(o.at)+'</dd>':'')+'<dt>Sheet status</dt><dd>'+esc(o.st||'—')+'</dd></dl>'}
+function ordersPage(admin){$('oexp').hidden=!can('export');perfFresh();const a=oRows(),PS=50,rec=!!EV.record,pages=Math.max(1,Math.ceil(a.length/PS));OPG=Math.min(OPG,pages-1);
   $('oq').placeholder=admin?'Search order no., name, e-mail, phone or seat':'Search order no., name or seat';
-  const paid=a.filter(o=>ost(o)==='paid');$('ocnt').textContent=a.length+' orders · '+paid.reduce((s,o)=>s+o.seats.length,0)+' paid seats · '+B(paid.reduce((s,o)=>s+o.paid,0));
+  const paid=a.filter(o=>ost(o)==='paid');$('ocnt').textContent=a.filter(o=>!o.perf).length+' orders · '+paid.reduce((s,o)=>s+o.seats.length,0)+' paid seats · '+B(paid.reduce((s,o)=>s+o.paid,0));
   const who=o=>'<div class="who">'+esc(o.name)+(o.email||o.tel?'<small>'+esc([o.email,o.tel].filter(Boolean).join(' · '))+'</small>':'')+'</div>';
   const sb=o=>{const s=ost(o);return '<span class="stb '+s+'">'+OSTN[s]+'</span>'};
-  $('otab').innerHTML=pg.length?'<tr><th></th><th>Order no.</th><th>Date</th><th>Buyer</th><th class="r">Qty</th><th class="r">Total</th><th>Status</th></tr>'+pg.map(o=>{const op=OPEN.has(o.id);return '<tr class="or'+(op?' open':'')+'" data-o="'+esc(o.id)+'"><td><span class="chev">›</span></td><td><b>'+esc(o.id)+'</b>'+cpB(o.id)+'</td><td>'+dfmt(o.t,{year:'numeric'})+'<br><small style="color:var(--mute)">'+tfmt(o.t)+'</small></td><td>'+who(o)+'</td><td class="r">'+o.seats.length+'</td><td class="r">'+(o.paid>0?B(o.paid):'—')+'</td><td>'+sb(o)+'</td></tr>'+(op?'<tr class="ox"><td></td><td colspan="6">'+oDetail(o)+'</td></tr>':'')}).join(''):'<tr><td class="empty">No orders match</td></tr>';
-  $('ocards').innerHTML=pg.length?pg.map(o=>'<div class="oc"><div class="h"><b>'+esc(o.id)+cpB(o.id)+'</b>'+sb(o)+'</div><div class="r"><span>'+esc(o.name)+'</span><span>'+dfmt(o.t)+' '+tfmt(o.t)+'</span></div>'+(o.email||o.tel?'<div class="r"><span>'+esc([o.email,o.tel].filter(Boolean).join(' · '))+'</span></div>':'')+'<div class="r"><span>'+o.seats.length+(o.seats.length===1?' seat · ':' seats · ')+esc(rng(o.seats))+'</span><b style="color:var(--ink)">'+(o.paid>0?B(o.paid):'—')+'</b></div><details><summary>More</summary>'+oDetail(o)+'</details></div>').join(''):'<div class="empty">No orders match</div>';
-  $('opg').innerHTML=pages>1?'<button id="opp" '+(OPG?'':'disabled')+'>‹ Newer</button><span>Page '+(OPG+1)+' of '+pages+'</span><button id="opn" '+(OPG<pages-1?'':'disabled')+'>Older ›</button>':'';
+  const list=(pg,pn)=>'<div class="tw otable"><table>'+(pg.length?'<tr><th></th><th>Order no.</th><th>Date</th><th>'+(pn||'Buyer')+'</th>'+(rec?'':'<th>Seats</th>')+'<th class="r">Qty</th><th class="r">Total</th><th>Status</th></tr>'+pg.map(o=>{const op=OPEN.has(o.id);return '<tr class="or'+(op?' open':'')+'" data-o="'+esc(o.id)+'"><td><span class="chev">›</span></td><td><b>'+esc(o.id)+'</b>'+cpB(o.id)+'</td><td>'+dfmt(o.t,{year:'numeric'})+'<br><small style="color:var(--mute)">'+tfmt(o.t)+'</small></td><td>'+who(o)+'</td>'+(rec?'':'<td><b>'+(esc(oSeats(o))||'—')+'</b></td>')+'<td class="r">'+o.seats.length+'</td><td class="r">'+(oAmt(o)>0?B(oAmt(o)):'—')+'</td><td>'+sb(o)+'</td></tr>'+(op?'<tr class="ox"><td></td><td colspan="7">'+oDetail(o)+'</td></tr>':'')}).join(''):'<tr><td class="empty">No orders here</td></tr>')+'</table></div><div class="ocards">'+(pg.length?pg.map(o=>'<div class="oc"><div class="h"><b>'+esc(o.id)+cpB(o.id)+'</b>'+sb(o)+'</div><div class="r"><span>'+esc(o.name)+'</span><span>'+dfmt(o.t)+' '+tfmt(o.t)+'</span></div>'+(o.email||o.tel?'<div class="r"><span>'+esc([o.email,o.tel].filter(Boolean).join(' · '))+'</span></div>':'')+'<div class="r"><span>'+o.seats.length+(o.seats.length===1?' seat · ':' seats · ')+esc(oSeats(o))+'</span><b style="color:var(--ink)">'+(oAmt(o)>0?B(oAmt(o)):'—')+'</b></div><details><summary>More</summary>'+oDetail(o)+'</details></div>').join(''):'<div class="empty">No orders here</div>')+'</div>';
+  const pager=pages>1?'<div class="pager">'+'<button id="opp" '+(OPG?'':'disabled')+'>‹ Newer</button><span>Page '+(OPG+1)+' of '+pages+'</span><button id="opn" '+(OPG<pages-1?'':'disabled')+'>Older ›</button></div>':'',cut=L=>L.slice(OPG*PS,OPG*PS+PS);
+  const keep={};$('osec').querySelectorAll('.osc').forEach(e=>keep[e.dataset.c]=[e.scrollTop,e.scrollLeft]); // the list is redrawn every minute: stay where the reader was
+  $('osec').innerHTML=rec?list(cut(a))+pager:OCATS.map(([c,en,th])=>{const L=a.filter(o=>ocat(o)===c),sum=(t,f)=>L.filter(o=>ost(o)===t).reduce((x,o)=>x+f(o),0),n=o=>o.seats.length,st=x=>x+(x===1?' seat':' seats'),due=sum('door',o=>o.full),paidB=B(sum('paid',o=>o.paid));
+    return '<section class="ofr f-'+c+'" aria-label="'+en+'"><div class="ofh"><h3>'+en+' <small>'+th+'</small></h3><span>'+(c==='perf'?L.length+' names · '+(sum('sent',n)+sum('seat',n))+' with a seat':c==='free'?st(sum('comp',n))+' given':c==='door'?st(sum('door',n)+sum('paid',n))+' · '+(due?'<b>'+B(due)+' to collect</b> · ':'')+paidB+' paid':sum('paid',n)+' paid seats · '+paidB)+'</span></div><div class="osc" data-c="'+c+'" tabindex="0" role="region" aria-label="'+en+' list">'+list(L,c==='perf'?'Performer':c==='online'?'Buyer':'Guest')+'</div></section>'}).join('');
+  $('osec').querySelectorAll('.osc').forEach(e=>{const k=keep[e.dataset.c];if(k){e.scrollTop=k[0];e.scrollLeft=k[1]}});
   if($('opp')){$('opp').onclick=()=>{OPG--;ordersPage(admin)};$('opn').onclick=()=>{OPG++;ordersPage(admin)}}}
 $('pg-orders').addEventListener('click',e=>{const c=e.target.closest('.cp');if(c){e.stopPropagation();navigator.clipboard&&navigator.clipboard.writeText(c.dataset.cp);c.textContent='✓';setTimeout(()=>c.textContent='⧉',1200);return}
+  const ve=e.target.closest('[data-v]');if(ve)return editVip(ve.dataset.v);
   const r=e.target.closest('tr.or');if(r){OPEN.has(r.dataset.o)?OPEN.delete(r.dataset.o):OPEN.add(r.dataset.o);ordersPage(SE())}});
 $('oq').oninput=$('ost').onchange=()=>{OPG=0;if(D)ordersPage(SE())};
-$('oexp').onclick=()=>{if(!D)return;const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',H=['Order no.','Date','Time','Name','E-mail','Phone','Seats','Qty','Full price','Discount code','Discount','Paid','Status','Payment','Source','Tax invoice'];
-  const rows=oRows().map(o=>[o.id,dkey(o.t),tfmt(o.t),o.name,o.email||'',o.tel||'',o.seats.map(seatName).join(' '),o.seats.length,o.full,o.code,o.disc,o.paid,OSTN[ost(o)],o.pm||o.pay,srcName(o.src),o.inv||'']);
+$('oexp').onclick=()=>{if(!D)return;const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',H=['Order no.','Date','Time','Name','E-mail','Phone','Seats','Qty','Full price','Discount code','Discount','Paid','Status','Payment','Source','Tax invoice','Category'];
+  const rows=oRows().map(o=>[o.id,dkey(o.t),tfmt(o.t),o.name,o.email||'',o.tel||'',o.perf?oSeats(o):o.seats.map(seatName).join(' '),o.seats.length,o.full,o.code,o.disc,o.paid,OSTN[ost(o)],o.pm||o.pay,srcName(o.src),o.inv||'',EV.record?'':OCATS.find(c=>c[0]===ocat(o))[1]]);
   const csv='\ufeff'+[H].concat(rows).map(r=>r.map(q).join(',')).join('\r\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=EVK+'-orders-'+dkey(D.now)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 
 // ---- Check-in / scan logs ----
@@ -1077,9 +1102,29 @@ async function act(op,p){if(busy)return;if(op==='vip'&&!String(p.guest).trim()){
   try{const r=await api(op,EVK,p)||{};const ok=r.seats||p.seats||[],bad=r.failed||[];
     admMsg='Saved '+ok.length+': '+rng(ok)+(bad.length?' · NOT saved, a customer took them first: '+rng(bad):'');admErr=!!bad.length;SEL.clear();busy=false;await load()}
   catch(e){busy=false;admMsg=errText(e.message);admErr=true;await load()}}
-function editVip(id){const v=D.vip.find(x=>x.id===id);if(!v)return;$('vdt').textContent='Edit '+(v.guest||id);$('vg').value=v.group;$('vn').value=v.guest;$('vs').value=v.st;$('vp').value=v.price||'';$('vno').value=v.note;
+$('vcan').onclick=()=>$('vdlg').close('');
+function vform(v){$('vg').value=v.group;$('vn').value=v.guest;$('vs').value=v.st;$('vp').value=v.price||'';$('vno').value=v.note;$('verr').hidden=true}
+const vfields=()=>({group:$('vg').value,guest:$('vn').value,st:$('vs').value,price:Number($('vp').value)||0,note:$('vno').value});
+function editVip(id){const v=D.vip.find(x=>x.id===id);if(!v)return;$('vdt').textContent='Edit '+(v.guest||id);$('vgive').hidden=$('vtot').hidden=true;$('vp').oninput=null;$('vok').onclick=null;vform(v);
   const fx=()=>{const f=$('vs').value===VST[0][0];$('vp').disabled=f;if(f)$('vp').value=''};$('vs').onchange=fx;fx();
-  $('vdlg').onclose=()=>{if($('vdlg').returnValue==='ok')act('vipUpdate',{id,group:$('vg').value,guest:$('vn').value,st:$('vs').value,price:Number($('vp').value)||0,note:$('vno').value})};$('vdlg').returnValue='';$('vdlg').showModal()}
+  $('vdlg').onclose=()=>{if($('vdlg').returnValue==='ok')act('vipUpdate',Object.assign({id},vfields()))};$('vdlg').returnValue='';$('vdlg').showModal()}
+// Held seat → guest (Nath 1 Jan 2027): the seat clicked, plus any others of the same hold, become one guest's order at once
+function giveSeat(id){const tg=M.bk[id]||'',same=seats.filter(s=>M.kind[s.id]==='k3'&&(M.bk[s.id]||'')===tg).map(s=>s.id),was=holdTag(tg).who,on=new Set([id]),k=EVK;let auto='';
+  vform({group:'',guest:'',st:VST[1][0],price:'',note:''});$('vgive').hidden=false;
+  $('vwas').innerHTML=was?'Held for: <b>'+esc(was)+'</b> <button type="button" class="vedit" id="vuse">Use as guest name</button>':'';if(was)$('vuse').onclick=()=>{$('vn').value=was};
+  const draw=()=>{const L=same.filter(i=>on.has(i)),free=$('vs').value===VST[0][0],P=$('vp');$('vdt').textContent='Give '+(L.length?rng(L):'a held seat')+' to a guest';
+    if(free)P.value=auto='';else if(P.value===auto)P.value=auto=L.length&&L.every(i=>priceOf(i)===priceOf(L[0]))?String(priceOf(L[0])):'';P.disabled=free;
+    $('vseats').innerHTML=same.map(i=>'<button type="button" data-i="'+esc(i)+'" aria-pressed="'+on.has(i)+'">'+esc(seatName(i))+'</button>').join('');
+    $('vtot').hidden=false;$('vtot').innerHTML='<span>'+($('vs').value===VST[1][0]?'To collect at the door':'Total')+' <small>'+L.length+(L.length===1?' seat':' seats')+'</small></span><span><b>'+B((Number(P.value)||0)*L.length)+'</b></span>'};
+  $('vseats').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=b.dataset.i;on.has(i)?on.delete(i):on.add(i);draw();$('vseats').querySelector('[data-i="'+i+'"]').focus()};
+  $('vs').onchange=$('vp').oninput=draw;draw();
+  $('vok').onclick=async e=>{e.preventDefault();if(busy)return;const L=same.filter(i=>on.has(i)),f=vfields(),err=m=>{$('verr').textContent=m;$('verr').hidden=false};
+    if(!L.length)return err('Choose at least one seat');if(!f.guest.trim())return err('Please enter the guest name');if(f.st!==VST[0][0]&&!(f.price>0))return err('Please enter the price per seat');
+    busy=true;$('vok').disabled=true;$('verr').hidden=true;
+    try{const r=await api('assign',k,Object.assign({seats:L},f));$('vdlg').close('');busy=false;await load();if(k===EVK){const m=$('hlmsg');m.innerHTML='✓ '+esc(rng(r.seats))+' → '+esc(f.guest)+' · now in Orders as <a href="#/'+k+'/orders">'+esc(r.id)+'</a>';m.hidden=false}}
+    catch(x){busy=false;if(signinErr(x))$('vdlg').close('');else{err(errText(x.message));load()}}
+    $('vok').disabled=false};
+  $('vdlg').onclose=null;$('vdlg').returnValue='';$('vdlg').showModal();$('vn').focus()}
 function editOther(){const o=D.other||{};$('olab').value=o.label||'Ticketmelon (phase 1)';$('ogross').value=o.gross||'';$('ofee').value=o.fee||'';$('ogw').value=o.gw||'';$('onote').value=o.note||'';
   $('odlg').onclose=async()=>{if($('odlg').returnValue!=='ok')return;try{D.other=await api('otherRev',EVK,{label:$('olab').value,gross:Number($('ogross').value)||0,fee:Number($('ofee').value)||0,gw:Number($('ogw').value)||0,note:$('onote').value});render()}catch(e){alert(errText(e.message))}};$('odlg').returnValue='';$('odlg').showModal()}
 // ---- Team & permissions (owners) ----

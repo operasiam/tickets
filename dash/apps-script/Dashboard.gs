@@ -132,6 +132,7 @@ function doPost(e) {
       case 'hold': r = admin_(user, ev_(a[0]), 'hold', a[1]); break;
       case 'vip': r = admin_(user, ev_(a[0]), 'vip', a[1]); break;
       case 'release': r = admin_(user, ev_(a[0]), 'release', a[1]); break;
+      case 'assign': r = assign_(user, ev_(a[0]), a[1]); break;   // held seats → a named guest
       case 'vipUpdate': r = admin_(user, ev_(a[0]), 'vipUpdate', a[1]); break;
       default: throw new Error('unknown api');
     }
@@ -478,7 +479,7 @@ function iso_(v) {
 
 function seatList_(v) {
   return String(v || '').split(/[\s,\/·]+/).map(function (s) { return s.trim(); })
-    .filter(function (s) { return /^\d[A-Z]{1,2}\d+$/.test(s); });
+    .filter(function (s) { return /^(\d[A-Z]{1,2}\d+|[A-Z]\d+-\d+)$/.test(s); });   // 1A6, or L1-3 (Valentine)
 }
 
 function mask_(name) {
@@ -589,16 +590,14 @@ function cfAdmin_(user, ev, op, p) {
         if (!guestName) throw new Error('noguest');
         stv = VIP_STATUS.indexOf(p.st) >= 0 && p.st !== 'ยกเลิก' ? p.st : VIP_STATUS[0];
         pr = stv === VIP_STATUS[0] ? 0 : Math.max(0, Number(p.price) || 0);
-        var n = 1;
-        vipRows_(ss).forEach(function (v) { var m = v.o.id.match(/(\d+)$/); if (m) n = Math.max(n, Number(m[1]) + 1); });
-        tag = ev.vipPrefix + ('000' + n).slice(-3);
+        tag = vipNext_(ss, ev);
       } else {
         tag = 'HOLD · ' + user.email.split('@')[0] + (p.note ? ' · ' + clean_(p.note, 80) : '');
       }
       var r = cf_(ev, 'hold', { seats: seats, tag: tag, who: user.email });
       if (!r.seats.length) throw new Error('busy:' + r.failed.join(','));
       if (op === 'vip') {
-        vipSh.appendRow([tag, now, clean_(p.group, 80), guestName, r.seats.join(', '), r.seats.length, pr,
+        vipSh.appendRow([tag, now, clean_(p.group, 80), guestName, seatCell_(r.seats), r.seats.length, pr,
           pr * r.seats.length, stv, clean_(p.note, 500), user.email, now]);
         logRow_(logSh, ev.key, [now, user.email, 'VIP / บัตรเชิญ', r.seats.join(', '), tag + ' · ' + guestName + ' · ' + stv + (pr ? ' · ฿' + pr : '')]);
       } else {
@@ -616,7 +615,7 @@ function cfAdmin_(user, ev, op, p) {
         var gone = v.o.seats.filter(function (s) { return seats.indexOf(s) >= 0; });
         var note = (v.o.note ? v.o.note + ' · ' : '') + 'ปล่อย ' + gone.join(', ');
         if (keep.length) {
-          vipSh.getRange(v.row, 5, 1, 4).setValues([[keep.join(', '), keep.length, v.o.price, v.o.price * keep.length]]);
+          vipSh.getRange(v.row, 5, 1, 4).setValues([[seatCell_(keep), keep.length, v.o.price, v.o.price * keep.length]]);
           vipSh.getRange(v.row, 10, 1, 3).setValues([[note, v.o.by, now]]);
         } else {
           vipSh.getRange(v.row, 9, 1, 4).setValues([['ยกเลิก', note, v.o.by, now]]);
@@ -654,6 +653,15 @@ function vipRows_(ss) {
       st: String(r[8]), note: String(r[9]), by: String(r[10]), upd: iso_(r[11]) } };
   }).filter(function (v) { return v.o.id || v.o.guest; });
 }
+
+function vipNext_(ss, ev) {
+  var n = 1;
+  vipRows_(ss).forEach(function (v) { var m = v.o.id.match(/(\d+)$/); if (m) n = Math.max(n, Number(m[1]) + 1); });
+  return ev.vipPrefix + ('000' + n).slice(-3);
+}
+
+// as text: a lone seat like 1E12 would otherwise be stored as the number 1e+12
+function seatCell_(ids) { return "'" + ids.join(', '); }
 
 function logSheet_(ss) {
   var sh = ss.getSheetByName(LOG_TAB);
@@ -972,7 +980,7 @@ function admin_(user, ev, op, p) {
       var guest = p.guest != null ? clean_(p.guest, 120) : vr.o.guest;
       var group = p.group != null ? clean_(p.group, 80) : vr.o.group;
       var note = p.note != null ? clean_(p.note, 500) : vr.o.note;
-      vipSh.getRange(vr.row, 3, 1, 10).setValues([[group, guest, vr.o.seats.join(', '), vr.o.seats.length,
+      vipSh.getRange(vr.row, 3, 1, 10).setValues([[group, guest, seatCell_(vr.o.seats), vr.o.seats.length,
         price, price * vr.o.seats.length, st, note, vr.o.by, now]]);
       logRow_(logSh, ev.key, [now, user.email, 'แก้ VIP / Edit VIP', vr.o.seats.join(', '),
         vr.o.id + ' · ' + guest + ' · ' + st + (price ? ' · ฿' + price : '')]);
@@ -999,13 +1007,8 @@ function admin_(user, ev, op, p) {
         if (!guestName) throw new Error('noguest');
         var stv = VIP_STATUS.indexOf(p.st) >= 0 && p.st !== 'ยกเลิก' ? p.st : VIP_STATUS[0];
         var pr = stv === VIP_STATUS[0] ? 0 : Math.max(0, Number(p.price) || 0);
-        var n = 1;
-        vipRows_(ss).forEach(function (v) {
-          var m = v.o.id.match(/(\d+)$/);
-          if (m) n = Math.max(n, Number(m[1]) + 1);
-        });
-        tag = ev.vipPrefix + ('000' + n).slice(-3);
-        vipSh.appendRow([tag, now, clean_(p.group, 80), guestName, seats.join(', '), seats.length, pr,
+        tag = vipNext_(ss, ev);
+        vipSh.appendRow([tag, now, clean_(p.group, 80), guestName, seatCell_(seats), seats.length, pr,
           pr * seats.length, stv, clean_(p.note, 500), user.email, now]);
         logRow_(logSh, ev.key, [now, user.email, 'VIP / บัตรเชิญ', seats.join(', '),
           tag + ' · ' + guestName + ' · ' + stv + (pr ? ' · ฿' + pr : '')]);
@@ -1039,7 +1042,7 @@ function admin_(user, ev, op, p) {
         var gone = v.o.seats.filter(function (s) { return seats.indexOf(s) >= 0; });
         var note = (v.o.note ? v.o.note + ' · ' : '') + 'ปล่อย ' + gone.join(', ');
         if (keep.length) {
-          vipSh.getRange(v.row, 5, 1, 4).setValues([[keep.join(', '), keep.length, v.o.price, v.o.price * keep.length]]);
+          vipSh.getRange(v.row, 5, 1, 4).setValues([[seatCell_(keep), keep.length, v.o.price, v.o.price * keep.length]]);
           vipSh.getRange(v.row, 10, 1, 3).setValues([[note, v.o.by, now]]);
         } else {
           vipSh.getRange(v.row, 9, 1, 4).setValues([['ยกเลิก', note, v.o.by, now]]);
@@ -1052,6 +1055,52 @@ function admin_(user, ev, op, p) {
       throw new Error('unknown op');
     }
     return result;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Held seats → one named guest (Edit on the dashboard's guest list), all of them or none. They never go back on sale in between.
+ * The VIP tab row is the guest's order: the Orders page shows it under this number. p: {seats, guest, group, st, price, note}
+ */
+function assign_(user, ev, p) {
+  noRecord_(ev);
+  need_(user, 'vip');
+  p = p || {};
+  var seats = (p.seats || []).map(String).filter(function (s, i, l) { return l.indexOf(s) === i; }), guest = clean_(p.guest, 120);
+  if (!seats.length || seats.length > 60) throw new Error('noseats');
+  if (!guest) throw new Error('noguest');
+  if (VIP_STATUS.indexOf(p.st) < 0 || p.st === 'ยกเลิก') throw new Error('Choose how the guest pays');
+  var price = p.st === VIP_STATUS[0] ? 0 : Number(p.price);
+  if (p.st !== VIP_STATUS[0] && !(price > 0)) throw new Error('noprice');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var ss = SpreadsheetApp.openById(ev.sheet), vipSh = vipSheet_(ss), logSh = logSheet_(ss), now = new Date();
+    var seatSh, at = {}; // seat → {held, was: its hold note, row}
+    if (ev.cf) {
+      // the Worker keeps its own "held" mark and tag; the VIP row below is what names the guest
+      cf_(ev, 'seats').seats.forEach(function (x) { at[x[0]] = { held: x[1] === 3, was: String(x[2] || '') }; });
+    } else {
+      seatSh = ss.getSheetByName('Seats');
+      seatSh.getRange(1, 1, seatSh.getLastRow(), 6).getValues().forEach(function (r, i) {
+        if (i) at[String(r[0])] = { held: String(r[4]) === ST.RES, was: String(r[5]), row: i + 1 };
+      });
+    }
+    var given = {};
+    vipRows_(ss).forEach(function (v) { if (v.o.st !== 'ยกเลิก') v.o.seats.forEach(function (s) { given[s] = 1; }); });
+    var bad = seats.filter(function (s) { return !at[s] || !at[s].held || given[s] || /^PERF-/.test(at[s].was); });
+    if (bad.length) throw new Error('given:' + bad.join(','));
+    var id = vipNext_(ss, ev), was = [];
+    seats.forEach(function (s) { if (at[s].was && was.indexOf(at[s].was) < 0) was.push(at[s].was); });
+    vipSh.getRange(vipSh.getLastRow() + 1, 1, 1, VIP_HEAD.length).setValues([[id, now, clean_(p.group, 80), guest,
+      seatCell_(seats), seats.length, price, price * seats.length, p.st, clean_(p.note, 500), user.email, now]]);
+    if (seatSh) seats.forEach(function (s) { seatSh.getRange(at[s].row, 6).setValue(id); });
+    SpreadsheetApp.flush();
+    logRow_(logSh, ev.key, [now, user.email, 'ให้ที่นั่งที่กันไว้ / Give held seat', seats.join(', '),
+      id + ' · ' + guest + ' · ' + p.st + (price ? ' · ฿' + price : '') + (was.length ? ' · was: ' + was.join(' / ') : '')]);
+    return { id: id, seats: seats };
   } finally {
     lock.releaseLock();
   }

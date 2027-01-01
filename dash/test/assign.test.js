@@ -1,0 +1,90 @@
+// Held seat → guest, end to end in memory: the dashboard page (browser) → Dashboard.gs → sheets.
+// node dash/test/assign.test.js   ·   SHOTS=dir also saves screenshots
+const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
+const ROOT = path.join(__dirname, '../..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const RES = 'กันไว้', DOOR = 'จ่ายหน้างาน', FREE = 'บัตรเชิญ (ฟรี)', VIP = 'VIP & บัตรเชิญ';
+
+function world() {
+  const W = { locked: 0, can: ['seats', 'vip', 'contacts', 'audit'], cf: [] };
+  // like Sheets: a leading ' means text, and a bare 1E12 becomes a number
+  const cell = v => typeof v !== 'string' ? v : v[0] === "'" ? v.slice(1) : /^\d+E\d+$/i.test(v) ? Number(v) : v;
+  const sheet = rows => ({ rows, getLastRow: () => rows.length, getLastColumn: () => Math.max(...rows.map(r => r.length)), appendRow: r => rows.push(r.map(cell)),
+    getRange(r, c, h = 1, w = 1) {
+      const get = () => Array.from({ length: h }, (_, i) => Array.from({ length: w }, (_, j) => (rows[r - 1 + i] || [])[c - 1 + j] ?? ''));
+      const set = vals => vals.forEach((l, i) => l.forEach((v, j) => { (rows[r - 1 + i] = rows[r - 1 + i] || [])[c - 1 + j] = cell(v); }));
+      return { getValues: get, getValue: () => get()[0][0], setValues: set, setValue: v => set([[v]]) };
+    } });
+  const S = W.S = { Seats: sheet([['id', 'z', 'r', 'n', 'st', 'no']]), Orders: sheet([['no']]), Tickets: sheet([['t']]), [VIP]: sheet([['id']]), AdminLog: sheet([['x']]) };
+  const ids = eval(read('dash/index.html').match(/^const SEATS=(\[\[.*?\]\]);/m)[1]).map(s => s[0] + s[1] + s[2]);
+  const held = { '1A6': 'HOLD · ผู้บริหาร', '1A7': 'HOLD · ผู้บริหาร', '1A8': 'HOLD · ผู้บริหาร', '1A9': 'HOLD · ผู้บริหาร', '1E12': 'HOLD · somtow · Sample Guest', '1E13': 'HOLD · somtow · Sample Guest', '2C29': 'PERF-4' };
+  ids.forEach((id, i) => S.Seats.rows.push([id, 1, id[1], +id.slice(2), held[id] ? RES : i % 3 ? 'ว่าง' : 'ขายแล้ว', held[id] || '']));
+  S.Orders.rows.push(['NY27-0001', new Date('2026-12-20T05:00:00Z'), 'Online Buyer', 'a@example.com', '', '', '1B1 1B2', 2400, 2400, 'ยืนยันแล้ว', '', '', true]);
+  const d = W.d = { console: { ...console, warn() {} }, LockService: { getScriptLock: () => ({ waitLock() { assert.equal(W.locked, 0); W.locked = 1; }, releaseLock() { W.locked = 0; } }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => k.startsWith('SHEET_') ? 'x' : null }) }, ContentService: { MimeType: {}, createTextOutput: t => ({ setMimeType: () => t }) },
+    SpreadsheetApp: { openById: () => ({ getSheetByName: n => S[n] }), flush() {} } };
+  vm.createContext(d); vm.runInContext(read('dash/apps-script/Dashboard.gs'), d);
+  d.audit_ = () => {}; d.cf_ = (ev, api) => { assert.equal(api, 'seats'); return { seats: W.cf }; };
+  d.auth_ = () => ({ email: 'watsiri@x.com', role: 'admin', tier: 'admin', can: W.can });
+  W.api = (api, ev, p) => { const r = JSON.parse(d.doPost({ postData: { contents: JSON.stringify({ token: 's', api, a: [ev, p] }) } })); assert.equal(W.locked, 0); if (!r.ok) throw new Error(r.error); return r.result; };
+  W.give = (seats, x = {}, ev = 'nyc2027') => W.api('assign', ev, { seats, guest: 'Khun A', st: DOOR, price: 1500, ...x });
+  W.seat = id => S.Seats.rows.find(r => r[0] === id).slice(4);
+  W.vip = () => W.api('data', 'nyc2027').vip;
+  return W;
+}
+
+const tests = {
+  'one seat of four: still held, now the guest\'s; the other three stay in the hold'() {
+    const w = world(); assert.deepEqual(w.give(['1A6']), { id: 'NY27-VIP-001', seats: ['1A6'] });
+    assert.deepEqual(w.seat('1A6'), [RES, 'NY27-VIP-001']); assert.deepEqual(w.seat('1A7'), [RES, 'HOLD · ผู้บริหาร']);
+    const v = w.vip()[0]; assert.deepEqual([v.guest, v.st, v.total, v.by, ...v.seats], ['Khun A', DOOR, 1500, 'watsiri@x.com', '1A6']);
+    assert.match(w.S.AdminLog.rows.at(-1)[4], /was: HOLD · ผู้บริหาร/);
+  },
+  'two seats, one guest, one order; a row-E seat alone is not read as a number, also after an edit'() {
+    const w = world(); w.give(['1E12', '1E13'], { st: FREE, price: 999 }); assert.equal(w.vip()[0].total, 0); assert.equal(w.vip()[0].seats.length, 2);
+    w.api('release', 'nyc2027', { seats: ['1E13'] }); assert.deepEqual(w.vip()[0].seats, ['1E12']);
+    w.api('vipUpdate', 'nyc2027', { id: 'NY27-VIP-001', st: 'จ่ายแล้ว', price: 1200 }); assert.deepEqual([...w.vip()[0].seats, w.vip()[0].total], ['1E12', 1200]);
+  },
+  'refused, and nothing written: given twice, not held, performer, unknown, no name, no price, no right'() {
+    const w = world(); w.give(['1A6']); const n = w.S[VIP].rows.length, free = w.S.Seats.rows.find(r => r[4] === 'ว่าง')[0];
+    for (const s of ['1A6', free, '2C29', '9Z9']) assert.throws(() => w.give(['1A7', s]), new RegExp('given:' + s));
+    assert.throws(() => w.give([]), /noseats/); assert.throws(() => w.give(['1A7'], { guest: ' ' }), /noguest/); assert.throws(() => w.give(['1A7'], { price: 0 }), /noprice/); assert.throws(() => w.give(['1A7'], { st: 'ยกเลิก' }));
+    w.can = ['seats']; assert.throws(() => w.give(['1A7']), /readonly/);
+    assert.equal(w.S[VIP].rows.length, n); assert.deepEqual(w.seat('1A7'), [RES, 'HOLD · ผู้บริหาร']);
+  },
+  'Cloudflare events: same rules, Valentine seat names kept'() {
+    const w = world(); w.cf = [['L1-1', 3, 'HOLD · x'], ['L1-2', 3, 'HOLD · x'], ['G1-3', 0, '']];
+    assert.equal(w.give(['L1-1', 'L1-2'], { price: 3500 }, 'love2027').seats.length, 2); assert.throws(() => w.give(['L1-1'], {}, 'love2027'), /given/); assert.throws(() => w.give(['G1-3'], {}, 'love2027'), /given/);
+    assert.deepEqual(w.vip()[0].seats, ['L1-1', 'L1-2']);
+  },
+  async 'the dashboard page'() {
+    let pw; try { pw = require('playwright'); } catch { return console.log('   (no browser, skipped)'); }
+    const w = world(), S = process.env.SHOTS, br = await pw.chromium.launch(), errs = [];
+    try {
+      const p = await br.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 }); p.on('pageerror', e => errs.push(String(e)));
+      const SITE = 'https://tickets.maxproduction.co.th';
+      await p.route('**/*', r => { const u = new URL(r.request().url()); if (u.origin !== SITE) return r.abort(); const f = ROOT + u.pathname + (u.pathname.endsWith('/') ? 'index.html' : ''); return fs.existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404 }); });
+      await p.exposeFunction('gs', (fn, a) => fn === 'me' ? w.d.auth_() : fn === 'ping' ? [] : fn === 'performers' ? { open: true, cap: 50, send: true, rows: [{ id: 4, t: '2027-01-01T05:00:00Z', name: 'Performer One (example)', part: 'Violin', guest: '', off: false, tix: { seat: '2C29', mailed: 'x' } }, { id: 5, t: '2027-01-01T04:00:00Z', name: 'Performer Two (example)', part: 'Horn', guest: '', off: false }, { id: 6, t: '2027-01-01T04:00:00Z', name: 'Removed', part: '', off: true }] } : w.api(fn, ...a));
+      await p.addInitScript(() => { window.__MOCK = (fn, a) => window.gs(fn, a); });
+      const many = ['NY27-0001']; for (let i = 2; i < 16; i++) { const no = 'NY27-' + String(i).padStart(4, '0'); many.unshift(no); w.S.Orders.rows.push([no, new Date(Date.UTC(2026, 11, 20 + i % 9, 6, i)), 'Example buyer ' + i, 'buyer' + i + '@example.com', '', '', '1B' + (i * 2), 1200, 1200, 'ยืนยันแล้ว', '', '', true]); }
+      many.sort((x, y) => { const t = n => +w.S.Orders.rows.find(r => r[0] === n)[1]; return t(y) - t(x); });
+      const shot = async (n, sel) => { if (S) await p.locator(sel).screenshot({ path: `${S}/${n}.png` }); };
+      const list = '.card:has(> .hl)';
+      await p.goto(SITE + '/dash/#/nyc2027/overview'); await p.waitForSelector('[data-give="1A6"]');
+      assert.equal(await p.locator('[data-give]').count(), 6, 'one row per held seat, performers left out'); await shot('1_list', list);
+      const gross = () => p.evaluate(() => [M.mon.g, M.unpaid]); assert.deepEqual(await gross(), [19200, 0]);
+      await p.click('[data-give="1A6"]'); assert.equal(await p.inputValue('#vp'), '1500'); await p.click('#vok'); await p.waitForSelector('text=Please enter the guest name');
+      await p.fill('#vn', 'Khun Somchai (example)'); await shot('2_edit', '#vdlg'); await p.press('#vn', 'Enter'); await p.waitForSelector('#hlmsg:visible');
+      assert.equal(await p.locator('[data-give]').count(), 5); await shot('3_saved', list); assert.deepEqual(await gross(), [19200, 1500], 'not revenue until paid');
+      await p.click('[data-give="1E13"]'); await p.click('#vseats [data-i="1E12"]'); await p.click('#vuse'); await p.selectOption('#vs', FREE); assert.ok(await p.isDisabled('#vp')); await shot('4_two_seats', '#vdlg'); await p.click('#vok');
+      await p.waitForSelector('#hlmsg >> text=NY27-VIP-002'); assert.equal(await p.locator('[data-give]').count(), 3);
+      await p.click('#hlmsg a'); await p.waitForSelector('#osec table >> text=NY27-VIP-001'); await p.waitForSelector('[data-o="PERF-5"]');
+      await p.click('tr[data-o="NY27-VIP-001"]'); assert.deepEqual(await p.locator('.ofr').evaluateAll(l => l.map(f => [f.className, ...[...f.querySelectorAll('tr.or')].map(r => r.dataset.o)].join(' '))), ['ofr f-online ' + many.join(' '), 'ofr f-door NY27-VIP-001', 'ofr f-free NY27-VIP-002', 'ofr f-perf PERF-4 PERF-5']); await shot('5_orders', '#pg-orders .card');
+      await p.click('#osec table [data-v]'); await p.selectOption('#vs', 'จ่ายแล้ว'); await p.click('#vok'); await p.waitForSelector('tr[data-o="NY27-VIP-001"] .stb.paid'); assert.deepEqual(await gross(), [20700, 0]);
+      await p.locator('.osc').first().evaluate(e => { e.scrollTop = 300; }); await p.evaluate(() => ordersPage(true)); assert.equal(await p.locator('.osc').first().evaluate(e => e.scrollTop), 300, 'own scroll, kept on refresh');
+      await p.setViewportSize({ width: 390, height: 844 }); await p.goto(SITE + '/dash/#/nyc2027/overview'); await p.click('[data-give="1A7"]');
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a phone'); await shot('6_phone', '#vdlg');
+      await p.click('#vcan'); assert.equal(await p.locator('[data-give]').count(), 3); assert.deepEqual(errs, []);
+    } finally { await br.close(); }
+  }
+};
+(async () => { for (const [n, f] of Object.entries(tests)) { await f(); console.log('ok  ' + n); } })().catch(e => { console.error(e); process.exit(1); });
