@@ -20,3 +20,10 @@ Setup (as nath@operasiam.com):
 5. Put the `/exec` URL and the client ID at the top of `dash/index.html`.
 
 Add an event: add it to `EVENTS` here and in `dash/index.html` (with its seat map).
+
+## Extra chairs (New Year Concert)
+
+The 48 places (`2X1`…`2X48`) are fixed in `XCH` in `dash/index.html`; `extra` in `EVENTS.nyc2027` must be the same number.
+A place is hidden until staff add it (`addChairs`, right "Hold seats"). Adding writes a held row at the bottom of the Seats tab; removing the chair
+deletes that row. It is never free, so never sold online. Performer tickets use the same places, from the back.
+Deploy order: new Dashboard.gs version first, then the page.
