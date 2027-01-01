@@ -102,7 +102,7 @@ test('form and dashboard page in a browser', async t => {
     await p.goto(SITE + '/performers/'); await p.waitForSelector('#no:not([hidden])');
     await d.click('#pfo'); await d.waitForSelector('#pfk >> text=Closed');
     const [dl] = await Promise.all([d.waitForEvent('download'), d.click('#pfexp')]);
-    assert.match(readFileSync(await dl.path(), 'utf8'), /"1","น้องตัวอย่าง หนึ่ง","ไวโอลิน","คุณแม่ตัวอย่าง","081-0000001","sample1@example.com"/);
+    assert.match(readFileSync(await dl.path(), 'utf8'), /"1","น้องตัวอย่าง หนึ่ง","ไวโอลิน","คุณแม่ตัวอย่าง","","081-0000001","sample1@example.com"/);
     await d.setViewportSize({ width: 390, height: 844 });
     assert.ok(await d.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'dashboard page fits a phone');
     assert.deepEqual(errs, []);

@@ -32,6 +32,7 @@ var EVENTS = {
     sheet: '1bgh55nRLi2LNhrOCbN6Q2X77kzOprfFTjtpq6Mk9eyY',
     earlyEnd: '2026-12-25T23:59:59.999+07:00',
     vipPrefix: 'NY27-VIP-',
+    booking: 'https://script.google.com/macros/s/AKfycbyDCotw8U-EZMCVla-GBZYyolYVSFY1vJu5Vk-IiRU1EJaCCA06buwAwy9vWaG_w6Eo/exec', // web app with Performer.gs
     // starting prices for the Ticket prices page: [zone id on the seat map, name, regular, early bird or '']
     zones: [['3', 'Zone A', 1500, 1250], ['1', 'Zone B', 1200, 1000], ['2', 'Zone C', 900, 750]]
   },
@@ -124,6 +125,9 @@ function doPost(e) {
       case 'funnel': ev_(a[0]); r = cf_({ cf: a[0] }, 'funnel'); break;   // visitor + booking-step totals, all events
       case 'performers': r = performers_(user, ev_(a[0])); break;   // one free ticket per performer: names from /performers/
       case 'performerSet': r = performerSet_(user, ev_(a[0]), a[1]); break;
+      case 'performerSend': r = performerSend_(user, ev_(a[0]), a[1], req.token); break;   // tickets by e-mail, a few people per call
+      case 'performerCancel': r = performerCancel_(user, ev_(a[0]), a[1], req.token); break;
+      case 'performerTest': r = perfBook_(user, ev_(a[0]), 'test', a[1], req.token); break;
       case 'metaAds': r = metaAds_(user, ev_(a[0])); break;   // Meta Ads record: owner only (Nath, Dec 30), read only
       case 'hold': r = admin_(user, ev_(a[0]), 'hold', a[1]); break;
       case 'vip': r = admin_(user, ev_(a[0]), 'vip', a[1]); break;
@@ -180,10 +184,21 @@ function cf_(ev, api, body) {
 // ---------- performer tickets ----------
 // Names from the public form /performers/, kept in the Worker's database. Many are minors: people without the Admin role
 // see shortened names, and phone / e-mail only go to people with the Contacts right. Changes need the VIP & comps right.
-function performers_(user, ev) { return perfView_(user, cf_({ cf: ev.key }, 'performers')); }
-function perfView_(user, d) {
-  var admin = user.role === 'admin', contacts = user.can.indexOf('contacts') >= 0;
+// The tickets themselves are rows PERF-<id> in the booking sheet (made by booking/Performer.gs), read from there each time.
+function performers_(user, ev) { return perfView_(user, ev, cf_({ cf: ev.key }, 'performers')); }
+function perfTix_(ev) {
+  var t = {};
+  if (ev.booking) rows_(SpreadsheetApp.openById(ev.sheet), 'Tickets').forEach(function (r) {
+    var m = String(r[1]).match(/^PERF-(\d+)$/);
+    if (m && String(r[5]) === 'ใช้ได้') t[m[1]] = { seat: String(r[2]), mailed: iso_(r[6]), inn: iso_(r[4]) };
+  });
+  return t;
+}
+function perfView_(user, ev, d) {
+  var admin = user.role === 'admin', contacts = user.can.indexOf('contacts') >= 0, tix = perfTix_(ev);
+  d.send = !!ev.booking;
   d.rows.forEach(function (r) {
+    if (tix[r.id]) r.tix = tix[r.id];
     if (!admin) { r.name = mask_(r.name); r.guest = mask_(r.guest); }
     if (!contacts) { delete r.phone; delete r.email; }
   });
@@ -197,9 +212,46 @@ function performerSet_(user, ev, p) {
   if (typeof p.open === 'boolean') set.open = p.open;
   if (p.cap != null) set.cap = Number(p.cap);
   if (p.id != null) { set.id = Number(p.id); set.off = p.off === true; }
+  if (set.off && perfTix_(ev)[set.id]) throw new Error('This person has a ticket. Cancel the ticket first');
   var d = cf_({ cf: ev.key }, 'performerSet', { set: set, who: user.email });
   audit_(user.email, 'บัตรนักแสดง / Performer tickets', ev.key, set.id ? '#' + set.id : '', JSON.stringify(set));
-  return perfView_(user, d);
+  return perfView_(user, ev, d);
+}
+function perfBook_(user, ev, act, a, token) {
+  noRecord_(ev);
+  need_(user, 'vip');
+  if (!ev.booking) throw new Error('Tickets cannot be sent for this event');
+  var res = UrlFetchApp.fetch(ev.booking, { method: 'post', contentType: 'text/plain', muteHttpExceptions: true,
+    payload: JSON.stringify({ perf: act, token: token, a: a || {} }) });
+  var j;
+  try { j = JSON.parse(res.getContentText()); } catch (e) { throw new Error('No answer from the booking system. Look at the list, then try again'); }
+  if (!j.ok) throw new Error(j.error);
+  return j.result;
+}
+// p: {list: [{id, seat}], again}. Names and e-mails are looked up here, so they never come from the browser.
+function performerSend_(user, ev, p, token) {
+  need_(user, 'vip');
+  p = p || {};
+  var by = {}, d = cf_({ cf: ev.key }, 'performers');
+  d.rows.forEach(function (r) { if (!r.off) by[r.id] = r; });
+  var list = (p.list || []).map(function (x) {
+    var r = by[Number(x.id)];
+    if (!r) throw new Error('Someone is no longer on the list. Please reload the page');
+    return { id: r.id, seat: String(x.seat || ''), name: r.guest || r.name, to: r.name, email: r.email };
+  });
+  var done = perfBook_(user, ev, 'send', { list: list, again: p.again === true }, token);
+  audit_(user.email, p.again ? 'ส่งบัตรนักแสดงซ้ำ / Performer ticket sent again' : 'ส่งบัตรนักแสดง / Performer tickets sent', ev.key,
+    done.map(function (x) { return '#' + x.id + ' ' + (x.seat || ''); }).join(', '),
+    done.filter(function (x) { return !x.ok; }).map(function (x) { return '#' + x.id + ': ' + x.error; }).join(' · '));
+  var v = perfView_(user, ev, d);
+  v.done = done;
+  return v;
+}
+function performerCancel_(user, ev, p, token) {
+  var id = Number(p && p.id);
+  perfBook_(user, ev, 'cancel', { id: id }, token);
+  audit_(user.email, 'ยกเลิกบัตรนักแสดง / Performer ticket cancelled', ev.key, '#' + id, '');
+  return performers_(user, ev);
 }
 
 // ---------- sign-in ----------
@@ -974,6 +1026,8 @@ function admin_(user, ev, op, p) {
     } else if (op === 'release') {
       var bad = seats.filter(function (s) { return String(vals[idx[s]][4]) !== ST.RES; });
       if (bad.length) throw new Error('notheld:' + bad.join(','));
+      var perf = seats.filter(function (s) { return /^PERF-/.test(String(vals[idx[s]][5])); });
+      if (perf.length) throw new Error(perf.join(', ') + ' has a performer ticket. Cancel it on the Performer tickets page');
       seats.forEach(function (s) {
         seatSh.getRange(idx[s] + 2, 5, 1, 2).setValues([[ST.AV, '']]);
       });
