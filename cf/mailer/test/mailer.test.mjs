@@ -27,7 +27,7 @@ function load(props) {
   return { post, sent, files, store, ctx };
 }
 
-const SELLER = JSON.stringify({ name: 'บริษัท มิวสิคนาว จำกัด (ตัวอย่าง)', name_en: 'MusicNow Co., Ltd. (sample)', tax_id: '0000000000000', branch: 'สำนักงานใหญ่', address: 'ที่อยู่ตัวอย่าง กรุงเทพฯ' });
+const SELLER = JSON.stringify({ name: 'บริษัท มิวสิคนาว จำกัด', name_en: 'MUSICNOW COMPANY LIMITED', tax_id: '0105556153131', branch: 'สำนักงานใหญ่', address: '48 ซอยสุขุมวิท 33 (แดงอุดม) แขวงคลองตันเหนือ เขตวัฒนา กรุงเทพมหานคร 10110' });
 const BODY = {
   key: 'k1', type: 'tickets', event: { id: 'love2027sat', title: 'Valentine Gala: WEST SIDE STORY in Concert', when: 'Saturday 13 February 2027 · 7:00 PM', venue: 'Banyan Ballroom' },
   order: { no: 'LV13-0001', name: 'Test Buyer', email: 'buyer@example.com', phone: '0800000000', base: 4000, disc: 0, amt: 4000, code: null, paid_at: '2027-01-07T05:00:00Z' },
