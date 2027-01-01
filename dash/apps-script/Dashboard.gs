@@ -60,7 +60,7 @@ var EVENTS = {
   love2027sat: {
     sheet: null,          // dashboard sheet made on first use (Script Property SHEET_love2027sat)
     sheetName: 'Dashboard · Valentine Gala Sat 13 Feb 2027',
-    earlyEnd: null,
+    earlyEnd: '2027-01-31T23:59:59.999+07:00', // Nath 1 Jan 2027: Early Bird ends Sun 31 Jan, 23:59 Bangkok
     vipPrefix: 'LV13-VIP-',
     cf: 'love2027sat',
     zones: [['L', 'Love Zone', 3500, 3500], ['G', 'Gold', 2500, 2000], ['R', 'Rose', 1500, 1250], ['P', 'Pearl', 1200, 1000]]
@@ -68,7 +68,7 @@ var EVENTS = {
   love2027: {
     sheet: null,          // no booking sheet: a dashboard sheet is made on first use (Script Property SHEET_love2027)
     sheetName: 'Dashboard · Love Concert 14 Feb 2027',
-    earlyEnd: null,
+    earlyEnd: '2027-01-31T23:59:59.999+07:00', // Nath 1 Jan 2027: Early Bird ends Sun 31 Jan, 23:59 Bangkok
     vipPrefix: 'LV14-VIP-',
     cf: 'love2027',
     zones: [['L', 'Love Zone', 3500, 3500], ['G', 'Gold', 2500, 2000], ['R', 'Rose', 1500, 1250], ['P', 'Pearl', 1200, 1000]]
