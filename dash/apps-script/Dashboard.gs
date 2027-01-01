@@ -34,6 +34,7 @@ var EVENTS = {
     vipPrefix: 'NY27-VIP-',
     booking: 'https://script.google.com/macros/s/AKfycbyDCotw8U-EZMCVla-GBZYyolYVSFY1vJu5Vk-IiRU1EJaCCA06buwAwy9vWaG_w6Eo/exec', // web app with Performer.gs
     // starting prices for the Ticket prices page: [zone id on the seat map, name, regular, early bird or '']
+    extra: 48,   // places for extra chairs, 2X1…: fixed on the dashboard map (XCH), not in the Seats tab until staff add them
     zones: [['3', 'Zone A', 1500, 1250], ['1', 'Zone B', 1200, 1000], ['2', 'Zone C', 900, 750]]
   },
   carols2026: {
@@ -130,6 +131,7 @@ function doPost(e) {
       case 'performerTest': r = perfBook_(user, ev_(a[0]), 'test', a[1], req.token); break;
       case 'metaAds': r = metaAds_(user, ev_(a[0])); break;   // Meta Ads record: owner only (Nath, Dec 30), read only
       case 'hold': r = admin_(user, ev_(a[0]), 'hold', a[1]); break;
+      case 'addChairs': r = addChairs_(user, ev_(a[0]), a[1]); break;   // extra chairs onto the map, held
       case 'vip': r = admin_(user, ev_(a[0]), 'vip', a[1]); break;
       case 'release': r = admin_(user, ev_(a[0]), 'release', a[1]); break;
       case 'assign': r = assign_(user, ev_(a[0]), a[1]); break;   // held seats → a named guest
@@ -521,6 +523,7 @@ function data_(ev, user) {
       tix.scans.push([a, String(r[2]), admin ? String(r[3]) : mask_(r[3]), String(r[1])]);
     }
   });
+  var xused = ev.extra ? tixRows_(ss).map(function (t) { return t.seat; }).filter(isExtra_) : []; // extra chairs a performer already has
   tix.scans.sort(function (x, y) { return x[0] < y[0] ? 1 : -1; });
   tix.scans = tix.scans.slice(0, 2000);
   var log = [];
@@ -530,7 +533,7 @@ function data_(ev, user) {
     });
   }
   return { now: new Date().toISOString(), earlyEnd: ev.earlyEnd, role: user.role, tier: user.tier, can: user.can, seats: seats,
-    orders: orders, vip: vip, log: log, tix: tix, other: otherRev_()[ev.key] || null, rec: ev.record ? recRows_(ss) : null };
+    orders: orders, vip: vip, log: log, tix: tix, xused: xused, other: otherRev_()[ev.key] || null, rec: ev.record ? recRows_(ss) : null };
 }
 
 function cfData_(ev, user) {
@@ -1101,9 +1104,14 @@ function admin_(user, ev, op, p) {
       if (bad.length) throw new Error('notheld:' + bad.join(','));
       var perf = seats.filter(function (s) { return /^PERF-/.test(String(vals[idx[s]][5])); });
       if (perf.length) throw new Error(perf.join(', ') + ' has a performer ticket. Cancel it on the Performer tickets page');
+      if (ev.extra && seats.some(isExtra_)) {
+        var first = Math.min.apply(null, seats.filter(isExtra_).map(function (s) { return idx[s]; }));
+        if (vals.slice(first).some(function (r) { return r[0] && !isExtra_(String(r[0])); })) throw new Error('New seats were added below the extra chairs in the Seats sheet. Ask Claude to remove the chair');
+      }
       tixVoidFor_(ev, ss, seats, user.email);
+      var chairs = ev.extra ? seats.filter(isExtra_) : [];
       seats.forEach(function (s) {
-        seatSh.getRange(idx[s] + 2, 5, 1, 2).setValues([[ST.AV, '']]);
+        if (chairs.indexOf(s) < 0) seatSh.getRange(idx[s] + 2, 5, 1, 2).setValues([[ST.AV, '']]);
       });
       // take the seats off any VIP row that had them
       vipRows_(ss).forEach(function (v) {
@@ -1119,6 +1127,9 @@ function admin_(user, ev, op, p) {
           vipSh.getRange(v.row, 9, 1, 4).setValues([['ยกเลิก', note, v.o.by, now]]);
         }
       });
+      // An extra chair never goes on sale: it leaves the map. Its row goes last, from the bottom up, and only if nothing but
+      // extra chairs is below it, so no other seat ever changes row while the booking project is writing.
+      chairs.map(function (s) { return idx[s]; }).sort(function (x, y) { return y - x; }).forEach(function (i) { seatSh.deleteRow(i + 2); });
       logRow_(logSh, ev.key, [now, user.email, 'ปล่อยที่ / Release', seats.join(', '), clean_(p.note, 200)]);
       SpreadsheetApp.flush();
       result = { seats: seats };
@@ -1126,6 +1137,38 @@ function admin_(user, ev, op, p) {
       throw new Error('unknown op');
     }
     return result;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function isExtra_(id) { return /^[12]X[1-9]\d?$/.test(id); }
+/**
+ * Extra chairs (Nath, 1 Jan 2027). Every place where one fits is fixed on the dashboard map and hidden; adding one writes its row in
+ * the Seats tab as held, so it waits in the lobby and is given to a guest like any held seat. It is never free, so never sold online.
+ */
+function addChairs_(user, ev, p) {
+  noRecord_(ev);
+  need_(user, 'seats');
+  if (!ev.extra) throw new Error('This event has no places for extra chairs');
+  p = p || {};
+  var seats = (p.seats || []).map(String).filter(function (s, i, l) { return l.indexOf(s) === i; });
+  if (!seats.length || seats.length > ev.extra) throw new Error('noseats');
+  if (seats.some(function (s) { return !/^2X[1-9]\d?$/.test(s) || Number(s.slice(2)) > ev.extra; })) throw new Error('No such place for a chair');
+  seats.sort(function (x, y) { return x.slice(2) - y.slice(2); });
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var ss = SpreadsheetApp.openById(ev.sheet), sh = ss.getSheetByName('Seats'), have = {}, now = new Date();
+    sh.getRange(1, 1, sh.getLastRow(), 1).getValues().forEach(function (r) { have[String(r[0])] = 1; });
+    tixRows_(ss).forEach(function (t) { have[t.seat] = 1; }); // a performer can have an extra chair that is not in the Seats tab
+    var bad = seats.filter(function (s) { return have[s]; });
+    if (bad.length) throw new Error('chair:' + bad.join(','));
+    var note = clean_(p.note, 80), tag = 'HOLD · ' + user.email.split('@')[0] + ' · ' + (note || 'เก้าอี้เสริม / Extra chair');
+    sh.getRange(sh.getLastRow() + 1, 1, seats.length, 6).setValues(seats.map(function (s) { return [s, 2, 'X', Number(s.slice(2)), ST.RES, tag]; }));
+    SpreadsheetApp.flush();
+    logRow_(logSheet_(ss), ev.key, [now, user.email, 'เพิ่มเก้าอี้เสริม / Add extra chairs', seats.join(', '), note]);
+    return { tag: tag, seats: seats };
   } finally {
     lock.releaseLock();
   }

@@ -8,7 +8,7 @@ function world() {
   const W = { locked: 0, can: ['seats', 'vip', 'contacts', 'audit'], cf: [] };
   // like Sheets: a leading ' means text, and a bare 1E12 becomes a number
   const cell = v => typeof v !== 'string' ? v : v[0] === "'" ? v.slice(1) : /^\d+E\d+$/i.test(v) ? Number(v) : v;
-  const sheet = rows => ({ rows, getLastRow: () => rows.length, getLastColumn: () => Math.max(...rows.map(r => r.length)), appendRow: r => rows.push(r.map(cell)),
+  const sheet = rows => ({ rows, getLastRow: () => rows.length, getLastColumn: () => Math.max(...rows.map(r => r.length)), appendRow: r => rows.push(r.map(cell)), deleteRow: r => rows.splice(r - 1, 1),
     getRange(r, c, h = 1, w = 1) {
       const get = () => Array.from({ length: h }, (_, i) => Array.from({ length: w }, (_, j) => (rows[r - 1 + i] || [])[c - 1 + j] ?? ''));
       const set = vals => vals.forEach((l, i) => l.forEach((v, j) => { (rows[r - 1 + i] = rows[r - 1 + i] || [])[c - 1 + j] = cell(v); }));
@@ -67,6 +67,17 @@ const tests = {
     assert.equal(w.give(['L1-1', 'L1-2'], { price: 3500 }, 'love2027').seats.length, 2); assert.throws(() => w.give(['L1-1'], {}, 'love2027'), /given/); assert.throws(() => w.give(['G1-3'], {}, 'love2027'), /given/);
     assert.deepEqual(w.vip()[0].seats, ['L1-1', 'L1-2']);
   },
+  'extra chairs: hidden until added, held at once, given with a QR, gone again when removed'() {
+    const w = world(), R = w.S.Seats.rows, n = R.length, add = (seats, note) => w.api('addChairs', 'nyc2027', { seats, note }), all = JSON.stringify(R);
+    const X = eval(read('dash/index.html').match(/^const XCH=\{nyc2027:(\[\[.*?\]\])/m)[1]); assert.equal(X.length, w.d.EVENTS.nyc2027.extra, 'map and script agree'); assert.deepEqual(X.map(x => x[0]), X.map((_, i) => i + 1));
+    w.S.Tickets.rows.push(['q', 'PERF-9', '2X48', 'P', '', 'ใช้ได้']); assert.deepEqual([...w.api('data', 'nyc2027').xused], ['2X48']);
+    for (const s of [['2X49'], ['1X1'], ['2X0'], ['2A1'], ['2X1', '2X48'], []]) assert.throws(() => add(s)); assert.equal(JSON.stringify(R), all, 'nothing written');
+    add(['2X10', '2X2'], 'Dr. A'); assert.deepEqual(R.slice(n), [['2X2', 2, 'X', 2, RES, 'HOLD · watsiri · Dr. A'], ['2X10', 2, 'X', 10, RES, 'HOLD · watsiri · Dr. A']]); assert.throws(() => add(['2X3', '2X2']), /chair:2X2/); add(['2X3']);
+    assert.equal(w.give(['2X2', '2X10']).tickets, 2); w.api('release', 'nyc2027', { seats: ['2X2', '1A6'] }); assert.deepEqual(R.slice(n).map(r => r[0]), ['2X10', '2X3']); assert.equal(w.seat('1A6')[0], 'ว่าง'); assert.deepEqual(w.vip()[0].seats, ['2X10']);
+    assert.equal(w.S.Tickets.rows.find(r => r[2] === '2X2')[5], 'ยกเลิก'); add(['2X2']);
+    R.push(['1Z1', 1, 'Z', 1, 'ว่าง', '']); assert.throws(() => w.api('release', 'nyc2027', { seats: ['2X2'] }), /below/); R.pop();
+    w.api('release', 'nyc2027', { seats: ['2X2', '2X3', '2X10'] }); assert.equal(R.length, n); assert.throws(() => w.api('addChairs', 'carols2026', { seats: ['2X1'] }), /no places/); w.can = ['vip']; assert.throws(() => add(['2X1']), /readonly/);
+  },
   async 'the dashboard page'() {
     let pw; try { pw = require('playwright'); } catch { return console.log('   (no browser, skipped)'); }
     const w = world(), S = process.env.SHOTS, br = await pw.chromium.launch(), errs = [];
@@ -94,9 +105,16 @@ const tests = {
       await shot('5_orders', '#pg-orders .card');
       await p.click('#osec table [data-v]'); await p.selectOption('#vs', 'จ่ายแล้ว'); await p.click('#vok'); await p.waitForSelector('tr[data-o="NY27-VIP-001"] .stb.paid'); assert.deepEqual(await gross(), [20700, 0]);
       await p.locator('.osc').first().evaluate(e => { e.scrollTop = 300; }); await p.evaluate(() => ordersPage(true)); assert.equal(await p.locator('.osc').first().evaluate(e => e.scrollTop), 300, 'own scroll, kept on refresh');
+      // extra chairs: hidden, picked on the map, then held seats like any other
+      await p.goto(SITE + '/dash/#/nyc2027/seatmap'); await p.waitForSelector('#xopen'); const cap = () => p.evaluate(() => M.cap), c0 = await cap(); assert.equal(await p.locator('.xp').count(), 0);
+      await p.click('#xopen'); assert.equal(await p.locator('.xp').count(), 48); await shot('x1_places', '#pg-seatmap'); await p.click('.xbox [data-n="5"]'); await p.click('.xp[data-x="2X1"]'); await p.click('.xp[data-x="2X7"]'); await p.fill('#xnote', 'Example guests'); await shot('x2_picked', '#pg-seatmap');
+      await p.click('#xadd'); await p.waitForSelector('#s2X7.k3'); assert.equal(await cap(), c0 + 5); assert.equal(await p.locator('.xp').count(), 0); await shot('x3_added', '#pg-seatmap');
+      await p.click('#s2X7'); p.once('dialog', d => { assert.match(d.message(), /^Take 1 extra chair off the map/); d.accept(); }); await p.click('#brel'); await p.waitForFunction(() => !byId['2X7'] && !busy); assert.equal(await cap(), c0 + 4);
+      await p.goto(SITE + '/dash/#/nyc2027/overview'); await p.waitForSelector('[data-give="2X2"]'); await shot('x4_lobby', list);
+      await p.goto(SITE + '/dash/#/nyc2027/performers'); await p.click('#pffill'); assert.equal(await p.inputValue('[data-ps="5"]'), 'II X48', 'performers start from the back');
       await p.setViewportSize({ width: 390, height: 844 }); await p.goto(SITE + '/dash/#/nyc2027/overview'); await p.click('[data-give="1A7"]');
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a phone'); await shot('6_phone', '#vdlg');
-      await p.click('#vcan'); assert.equal(await p.locator('[data-give]').count(), 3); assert.deepEqual(errs, []);
+      await p.click('#vcan'); assert.equal(await p.locator('[data-give]').count(), 7); assert.deepEqual(errs, []);
     } finally { await br.close(); }
   }
 };
