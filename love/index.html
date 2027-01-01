@@ -153,7 +153,7 @@ h1{font-family:var(--serif)!important;font-weight:400!important;font-optical-siz
 .pwrap{display:block;position:relative;overflow:hidden}.pwrap .pin{display:block}.pwrap img{display:block;width:100%;height:auto}
 body.book .pwrap{display:none!important}
 
-.eb{margin:14px 0 4px!important}
+.eb{margin:14px 0 4px!important}.eb .ebu{font-weight:600;font-size:.82em;opacity:.95}
 
 /* John round 3: one column, solid background */
 body:not(.book) .wrap{max-width:680px!important;padding:0 20px!important;margin:0 auto!important}
@@ -392,9 +392,10 @@ $('pf').onsubmit=async e=>{e.preventDefault();const pin=$('pp').value.trim();$('
 
 (()=>{const g=document.getElementById('burst');if(!g)return;let h='',r=Math.random;const cx=300,cy=230;for(let i=0;i<120;i++){const a=2*Math.PI*i/120+(r()-.5)*.016,L=330+r()*230,r0=4+r()*10;h+='<line x1="'+(cx+r0*Math.cos(a)).toFixed(1)+'" y1="'+(cy+r0*Math.sin(a)).toFixed(1)+'" x2="'+(cx+L*Math.cos(a)).toFixed(1)+'" y2="'+(cy+L*Math.sin(a)).toFixed(1)+'" stroke="#348dcc" stroke-opacity=".45" stroke-width="'+(.45+r()*.35).toFixed(2)+'"/>'}g.innerHTML=h})();const fitL=()=>{const l=document.querySelector('.lede'),b=document.getElementById('burst');if(!l||!b)return;l.style.marginTop='';const m=parseFloat(getComputedStyle(l).marginTop)||0,d=b.getBoundingClientRect().bottom-l.getBoundingClientRect().top;if(d>0)l.style.marginTop=(m+d+12)+'px'};addEventListener('load',fitL);addEventListener('resize',fitL);document.fonts&&document.fonts.ready.then(fitL);fitL();
 async function dayLeft(){for(const ev in DAYS){try{const l=await runEv(ev,'getSeats');const n=l.filter(x=>!x[1]).length;$('dl_'+ev).textContent='เหลือ '+n+' ที่ · '+n+' seats left'}catch(e){}}}
-async function setDay(ev){if(!DAYS[ev])return;const ch=ev!==EVID;EVID=ev;document.body.classList.remove('noday');document.querySelectorAll('#days button').forEach(b=>b.classList.toggle('on',b.dataset.ev===ev));const D=DAYS[ev];$('dEn').textContent=D.long;$('dTh').innerHTML='<u>'+D.lth+'</u> <u>กุมภาพันธ์ 2570</u>';
+async function setDay(ev){if(!DAYS[ev])return;const ch=ev!==EVID;EVID=ev;document.body.classList.remove('noday');function ebText(u){const d=u&&new Date(u);$('eb').innerHTML='<b>Early Bird</b>'+(d&&!isNaN(d)?' <span class="ebu">ถึง '+d.toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Bangkok'})+' · until '+d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Bangkok'})+'</span>':'')}
+document.querySelectorAll('#days button').forEach(b=>b.classList.toggle('on',b.dataset.ev===ev));const D=DAYS[ev];$('dEn').textContent=D.long;$('dTh').innerHTML='<u>'+D.lth+'</u> <u>กุมภาพันธ์ 2570</u>';
 try{const u=new URL(location.href);u.searchParams.set('d',D.d);history.replaceState(null,'',u)}catch(e){}
-if(ch||!CF){sel=[];Object.values(seats).forEach(s=>{s.st=0;paint(s)});$('ld').hidden=false;$('ld').textContent=t('loading');const c=await run('getConfig');CF=c;$('tst').hidden=!c.test;$('eb').hidden=!c.early;applyLang();await refresh()}}
+if(ch||!CF){sel=[];Object.values(seats).forEach(s=>{s.st=0;paint(s)});$('ld').hidden=false;$('ld').textContent=t('loading');const c=await run('getConfig');CF=c;$('tst').hidden=!c.test;$('eb').hidden=!c.early;ebText(c.ebUntil);applyLang();await refresh()}}
 document.querySelectorAll('#days button').forEach(b=>b.onclick=()=>setDay(b.dataset.ev).catch(()=>{$('ld').textContent=t('cfgfail')}));
 if(!EVID)document.body.classList.add('noday');
 applyLang();dayLeft();setInterval(dayLeft,30000);

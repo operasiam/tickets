@@ -241,13 +241,16 @@ async function zones(env, e) {
   }
   const { results } = await env.DB.prepare('SELECT * FROM zones WHERE event_id=?').bind(e.id).all();
   const t = now(), out = {};
-  let early = false;
+  let early = false, ebUntil = null;
   for (const z of results) {
     const eb = z.eb && (!z.eb_until || t <= Date.parse(z.eb_until));
-    early = early || !!eb;
+    if (eb && z.eb < z.full) { // a real Early Bird discount right now (Love Zone sofas have none)
+      early = true;
+      if (z.eb_until && (!ebUntil || Date.parse(z.eb_until) < Date.parse(ebUntil))) ebUntil = z.eb_until;
+    }
     out[z.zone] = { name: z.name, full: z.full, price: eb ? z.eb : z.full };
   }
-  return { zones: out, early };
+  return { zones: out, early, ebUntil };
 }
 
 const NO_BULK_ZONES = new Set(['L']);
@@ -287,8 +290,8 @@ async function api(env, ctx, evId, fn, a, req) {
   const e = await event(env, evId);
   switch (fn) {
     case 'getConfig': {
-      const { zones: Z, early } = await zones(env, e);
-      return { zones: Z, early, bulk: e.bulk, max: e.max_seats, beam: true, test: !!e.test, closed: !isOpen(e), ended: !!(e.sale_close && now() > Date.parse(e.sale_close)), hold: e.hold_min };
+      const { zones: Z, early, ebUntil } = await zones(env, e);
+      return { zones: Z, early, ebUntil, bulk: e.bulk, max: e.max_seats, beam: true, test: !!e.test, closed: !isOpen(e), ended: !!(e.sale_close && now() > Date.parse(e.sale_close)), hold: e.hold_min };
     }
     case 'getSeats': {
       // whole map every time (the page only repaints seats it is told about); edge cache 2 s absorbs refresh storms
