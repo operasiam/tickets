@@ -77,3 +77,8 @@ Steps 1, 2 and 4 are done. Still open: Beam keys, the mailer, and opening each e
 They post to the Worker's `/n`; addresses are in the D1 table `signups`. List for a mailing: `/admin` with `{"api":"signups","event":"jw2027"}`; every mail must carry that row's link `https://<worker>/n/off?t=<token>`.
 Once an event is open for sale and `test` is 0, the page sends people to the sales page, so printed QR codes stay valid.
 Going live, in order: run `migrations/2026-12-30-signups.sql` on D1, deploy the Worker, merge to main.
+
+## Performer tickets (`/performers/`)
+Public form without sign-in: one free ticket per performer of the New Year Concert. It posts to the Worker's `/g`; names are in the D1 table
+`performer_tickets` and never hold or take a seat. Seats and QR tickets are given out later by staff (about 8 January). The limit and open/closed are in `performer_lists`, set from the dashboard page "Performer tickets".
+Going live, in order: run `migrations/2027-01-01-performer-tickets.sql` on D1, deploy the Worker, Dashboard.gs new version, merge to main.
