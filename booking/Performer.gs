@@ -12,7 +12,6 @@
 const PERF = {
   DASH: 'https://script.google.com/macros/s/AKfycbwSObzNcreDV9Mj5humnfDqxCDrqDakcO67QftVZsAdIV7RddjEcHN_kf9wqjtNpLb5/exec',
   LIST: 'https://operasiam-tickets.maxproduction-co-ltd.workers.dev/g?e=nyc2027&since=',
-  PAGE: 'https://tickets.maxproduction.co.th/dash/#/nyc2027/performers',
   RES: 'กันไว้', OK: 'ใช้ได้', OFF: 'ยกเลิก',
   EXTRA: /^[12]X[1-9]\d?$/,
   BATCH: 5,
@@ -85,7 +84,7 @@ function perfNew_() {
 }
 function perfAlertText_(d) {
   return ['🎵 ' + CFG.EVENT, d.fresh + ' new performer ticket request' + (d.fresh === 1 ? '' : 's'), '',
-    'On the list: ' + d.n + ' of ' + d.cap, '', 'See who: ' + PERF.PAGE].join('\n');
+    'On the list: ' + d.n + '/' + d.cap].join('\n');
 }
 
 function perfNo_(id) {

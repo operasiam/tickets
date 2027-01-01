@@ -54,7 +54,7 @@ const tests = {
     b.UrlFetchApp = { fetch: u => { const s = +u.split('since=')[1], f = made.filter(x => x > s); return { getContentText: () => JSON.stringify({ ok: true, n: made.length, cap: 50, fresh: f.length, last: Math.max(0, ...f) }) }; } };
     const ping = () => assert.equal(b.perfPost_('{"perf":"new"}'), '{"ok":true}');
     ping(); ping(); assert.equal(sent.length, 1);
-    assert.deepEqual(sent[0], [undefined, '🎵 From Vienna to Bangkok\n2 new performer ticket requests\n\nOn the list: 2 of 50\n\nSee who: https://tickets.maxproduction.co.th/dash/#/nyc2027/performers']);
+    assert.deepEqual(sent[0], [undefined, '🎵 From Vienna to Bangkok\n2 new performer ticket requests\n\nOn the list: 2/50']);
     made.push(30); down = 'LINE 429'; ping(); down = ''; made.push(40); ping();
     assert.equal(sent.length, 2); assert.match(sent[1][1], /2 new performer ticket requests\n\nOn the list: 4/);
     ping(); assert.equal(sent.length, 2);
