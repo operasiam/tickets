@@ -3,12 +3,15 @@
  * The dashboard page "Performer tickets" gives each person on the list a seat, then this file makes the ticket
  * (a normal Tickets row, so it scans at the door) and e-mails the QR.
  *
+ * New names on the public form: the Worker posts {perf: 'new'} and perfNew_ sends the LINE alert (numbers only, no names).
+ *
  * Post: {perf: 'send' | 'cancel' | 'test', token, a}. The token is the dashboard sign-in, checked with the dashboard itself.
  * A person's order number is PERF-<id>. They never get two valid tickets: sending again mails the same QR.
  * Seats: a free seat on the map (2C24), held as กันไว้ so it can't be sold, or an extra chair: row X, not on the map (2X1).
  */
 const PERF = {
   DASH: 'https://script.google.com/macros/s/AKfycbwSObzNcreDV9Mj5humnfDqxCDrqDakcO67QftVZsAdIV7RddjEcHN_kf9wqjtNpLb5/exec',
+  LIST: 'https://operasiam-tickets.maxproduction-co-ltd.workers.dev/g?e=nyc2027&since=',
   RES: 'กันไว้', OK: 'ใช้ได้', OFF: 'ยกเลิก',
   EXTRA: /^[12]X[1-9]\d?$/,
   BATCH: 5,
@@ -22,6 +25,10 @@ function perfPost_(raw) {
   if (!req || typeof req.perf !== 'string') return null;
   let out;
   try {
+    if (req.perf === 'new') { // anyone can post this: it says nothing and only makes us look at the list
+      perfNew_();
+      return ContentService.createTextOutput('{"ok":true}').setMimeType(ContentService.MimeType.JSON);
+    }
     const fns = { send: perfSend_, cancel: perfCancel_, test: perfTest_ };
     const fn = Object.prototype.hasOwnProperty.call(fns, req.perf) ? fns[req.perf] : null;
     if (!fn) throw new Error('unknown action');
@@ -47,6 +54,37 @@ function perfAuth_(token) {
   if ((j.result.can || []).indexOf('vip') < 0) throw new Error('readonly');
   cache.put(key, j.result.email, 300);
   return j.result.email;
+}
+
+/**
+ * LINE alert for names added since the last alert (Script Property PERF_SEEN = time of the newest name already told).
+ * Goes to everyone who gets the sales alerts (Nath's choice). The free LINE plan has 300 messages a month, each recipient counted.
+ * The first run tells about everyone already on the list. If LINE fails, the next run includes these names again.
+ */
+function perfNew_() {
+  const props = PropertiesService.getScriptProperties();
+  for (let i = 0; i < 4; i++) {
+    const seen = props.getProperty('PERF_SEEN') || '0';
+    const d = JSON.parse(UrlFetchApp.fetch(PERF.LIST + seen, { muteHttpExceptions: true }).getContentText());
+    if (!d.ok || !d.fresh) return 'nothing new';
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    let mine;
+    try { // two people at the same moment: only one run tells about each name
+      mine = (props.getProperty('PERF_SEEN') || '0') === seen;
+      if (mine) props.setProperty('PERF_SEEN', String(d.last));
+    } finally { lock.releaseLock(); }
+    if (!mine) continue;
+    let err;
+    try { err = linePush_(perfAlertText_(d)); } catch (e) { err = String(e); }
+    if (err) { console.error(err); if (props.getProperty('PERF_SEEN') === String(d.last)) props.setProperty('PERF_SEEN', seen); }
+    return err || 'sent ' + d.fresh;
+  }
+  return 'busy';
+}
+function perfAlertText_(d) {
+  return ['🎵 ' + CFG.EVENT, d.fresh + ' new performer ticket request' + (d.fresh === 1 ? '' : 's'), '',
+    'On the list: ' + d.n + '/' + d.cap].join('\n');
 }
 
 function perfNo_(id) {

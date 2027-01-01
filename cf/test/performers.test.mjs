@@ -6,12 +6,13 @@ import { createRequire } from 'node:module';
 import { Miniflare } from 'miniflare';
 
 const ROOT = new URL('..', import.meta.url).pathname, SITE = 'https://tickets.maxproduction.co.th', EV = 'nyc2027';
-let mf, db;
+let mf, db; const pings = [];
 before(async () => {
   mf = new Miniflare({
     modules: true, modulesRoot: ROOT + '..', scriptPath: ROOT + 'src/index.js',
     modulesRules: [{ type: 'ESModule', include: ['**/*.js'] }, { type: 'Text', include: ['**/*.html'] }],
     compatibilityDate: '2026-07-01', d1Databases: ['DB'], bindings: { ADMIN_KEY: 'k', SEAT_CACHE: '0' },
+    outboundService: async r => { pings.push(r.url.slice(0, 26) + ' ' + await r.text()); return new Response(null, { status: 302, headers: { location: 'https://x.test/' } }); },
   });
   db = await mf.getD1Database('DB');
   const run = async f => { for (const s of readFileSync(ROOT + f, 'utf8').split('\n').map(l => l.replace(/\s--.*$|^--.*$/, '')).join('\n').split(/;\s*\n/).map(s => s.trim()).filter(Boolean)) await db.prepare(s).run(); };
@@ -30,6 +31,9 @@ test('pressing Send twice is one ticket, and the answer carries no names', async
   await post({ ...P, name: ' ann  TEST ', guest: 'Mum', email: ' Ann@Example.com' });
   const { rows } = (await adm('performers')).result;
   assert.equal(rows.length, 1); assert.equal(rows[0].guest, 'Mum');
+  assert.deepEqual(pings, ['https://script.google.com/ {"perf":"new"}'], 'one alert for one name, nothing personal in it');
+  const g = async s => (await mf.dispatchFetch('http://w.test/g?e=' + EV + '&since=' + s)).json(), last = Date.parse(rows[0].t);
+  assert.deepEqual(await g(0), { ok: true, state: 'open', n: 1, cap: 50, fresh: 1, last }); assert.equal((await g(last)).fresh, 0);
 });
 test('bad input, other sites and other events are refused', async () => {
   for (const x of [{ name: '' }, { name: {} }, { part: ' ' }, { phone: '123' }, { phone: 'call 0812345678' }, { email: '0812345678' }, { email: 'a@c.com,b@c.com' }, { e: 'jw2027' }]) assert.equal((await post({ ...P, ...x })).status, 400, JSON.stringify(x));
